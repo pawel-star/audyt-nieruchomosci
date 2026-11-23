@@ -9,6 +9,11 @@
  *        dzialka, pokoje, rok, dataOgl, ocena, uwagi}; wypisuje nowe, znane i zmiany cen
  *   node znalezione.js lista [ile]                  ostatnio znalezione
  *   node znalezione.js widok                        odświeża dane/znalezione-widok.js (zakładka „Znalezione” w index.html)
+ *   node znalezione.js usun <Z12 …> | --domena <domena>   usuwa ogłoszenia; przy domenie zdejmuje jej linki,
+ *        a ogłoszenie bez innych linków znika
+ *
+ * Serwisy z ZABLOKOWANE (np. abyhom.pl: przekleja ogłoszenia z OLX, stare i nieaktualne, łapie kliknięcia)
+ * nigdy nie trafiają na listę: dodaj() je pomija i wypisuje.
  *
  * Rozpoznawanie znanych: ten sam link albo numer ogłoszenia, a gdy link jest inny, te same parametry
  * (miejscowość, metraż, działka, ulica) według tych samych reguł co baza ogłoszeń. Dodatkowo sprawdza,
@@ -20,12 +25,16 @@ const path = require('path');
 const baza = require('../baza-ogloszen/baza.js');
 const { parseKwota, parseLiczba, normUrl, idOgloszenia, zrodloZUrl, porownaj } = baza;
 
-const WERSJA = '1.1';
+const WERSJA = '1.2';
 const KATALOG = process.env.ZNALEZIONE_DANE || path.join(__dirname, 'dane');
 const PLIK = path.join(KATALOG, 'znalezione.json');
 const WIDOK = path.join(KATALOG, 'znalezione-widok.js');
 const KOPIE = path.join(KATALOG, 'kopie');
 const ILE_KOPII = 20;
+const ZABLOKOWANE = ['abyhom.pl'];   // ta sama lista co ZAWSZE_POMIJANE w index.html
+const domenaZ = u => { try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } };
+const wDomenie = (u, d) => { const h = domenaZ(u); return h === d || h.endsWith('.' + d); };
+const zablokowany = u => ZABLOKOWANE.some(d => wDomenie(u, d));
 const PLIK_BAZY = process.env.BAZA_DANE ? path.join(process.env.BAZA_DANE, 'baza.json') : path.join(__dirname, '..', 'baza-ogloszen', 'dane', 'baza.json');
 
 const dzis = () => new Date().toISOString().slice(0, 10);
@@ -99,11 +108,12 @@ function opis(r) {
 
 function dodaj(z, wejscie, opcje) {
   const d = dzis(), domy = wczytajBaze();
-  const wynik = { nowe: [], znane: [], wBazie: [], ceny: [], mozliwe: [], pominiete: [] };
+  const wynik = { nowe: [], znane: [], wBazie: [], ceny: [], mozliwe: [], pominiete: [], zablokowane: [] };
   const wTymSzukaniu = new Map();   // ten sam dom od dwóch podagentów liczę raz
   for (const surowe of wejscie) {
     const rek = rekord(surowe);
     if (!rek.linki.length) { wynik.pominiete.push((surowe.tytul || '?') + ': brak linku'); continue; }
+    if (zablokowany(rek.linki[0].url)) { wynik.zablokowane.push(rek.linki[0].url); continue; }
     if (!rek.miejscowosc) rek.miejscowosc = '';
     const klucz = normUrl(rek.linki[0].url);
     if (wTymSzukaniu.has(klucz)) continue;
@@ -162,10 +172,32 @@ function raport(w) {
   L.push('ZNANE, POMINIĘTE: ' + w.znane.length + (ponownie.length ? ', w tym wystawione pod nowym linkiem: ' + ponownie.length : ''));
   ponownie.forEach(x => L.push('  ' + x.s.nr + ' · ' + opis(x.s) + ' (' + x.powod + ')' + (x.wBazie ? ', w bazie #' + x.wBazie : '')));
   if (w.pominiete.length) L.push('BEZ LINKU, NIE ZAPISANE: ' + w.pominiete.join('; '));
+  if (w.zablokowane.length) L.push('Z ZABLOKOWANYCH SERWISÓW (' + ZABLOKOWANE.join(', ') + '), NIE ZAPISANE: ' + w.zablokowane.length);
   return L.join('\n');
 }
 
-const POMOC = 'Polecenia: start ["profil"] · dodaj <plik.json> [--profil "nazwa"] [--zrodla "…"] · lista [ile] · widok';
+const POMOC = 'Polecenia: start ["profil"] · dodaj <plik.json> [--profil "nazwa"] [--zrodla "…"] · lista [ile] · widok · usun <Z12 …> | --domena <domena>';
+/* usuwa ogłoszenia po numerach albo linki z danej domeny; ogłoszenie bez linków znika */
+function usun(z, nry, domena) {
+  const wynik = { usuniete: [], skrocone: [], brak: [] };
+  if (domena) {
+    const d = domena.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '').toLowerCase();
+    z.ogloszenia = z.ogloszenia.filter(o => {
+      const zostaja = (o.linki || []).filter(l => !wDomenie(l.url, d));
+      if (zostaja.length === (o.linki || []).length) return true;
+      if (!zostaja.length) { wynik.usuniete.push(o); return false; }
+      o.linki = zostaja;
+      if (o.historiaCen) o.historiaCen = o.historiaCen.filter(h => !h.url || !wDomenie(h.url, d));
+      wynik.skrocone.push(o); return true;
+    });
+  } else {
+    const chce = new Set(nry.map(n => 'Z' + String(n).replace(/^z/i, '')));
+    const sa = new Set(z.ogloszenia.map(o => o.nr));
+    chce.forEach(n => { if (!sa.has(n)) wynik.brak.push(n); });
+    z.ogloszenia = z.ogloszenia.filter(o => { if (chce.has(o.nr)) { wynik.usuniete.push(o); return false; } return true; });
+  }
+  return wynik;
+}
 function opcja(args, nazwa) {
   const i = args.indexOf('--' + nazwa);
   if (i < 0) return '';
@@ -207,6 +239,17 @@ function main(argv) {
       return { kod: 0, tekst: t.length ? t.join('\n') : 'Lista jest pusta.' };
     }
     case 'widok': zapiszWidok(wczytaj()); return { kod: 0, tekst: 'Odświeżono ' + WIDOK };
+    case 'usun': {
+      const domena = opcja(args, 'domena');
+      if (!domena && !args.length) return { kod: 1, tekst: 'Podaj numery (Z12 Z13) albo --domena <domena>.\n' + POMOC };
+      const z = wczytaj(), w = usun(z, args, domena);
+      if (w.usuniete.length || w.skrocone.length) zapisz(z);
+      const t = ['USUNIĘTE: ' + w.usuniete.length + (w.usuniete.length ? ' (' + w.usuniete.map(o => o.nr).join(' ') + ')' : '')];
+      if (w.skrocone.length) t.push('ZOSTAŁY Z INNYMI LINKAMI: ' + w.skrocone.map(o => o.nr + ' · ' + o.linki[0].url).join('; '));
+      if (w.brak.length) t.push('NIE MA NA LIŚCIE: ' + w.brak.join(' '));
+      t.push('Na liście zostało ' + z.ogloszenia.length + ' ogłoszeń.');
+      return { kod: 0, tekst: t.join('\n') };
+    }
     default: return { kod: kom ? 1 : 0, tekst: (kom ? 'Nie znam polecenia „' + kom + '”.\n' : '') + POMOC };
   }
 }
@@ -214,4 +257,4 @@ function main(argv) {
 if (require.main === module) {
   try { const r = main(process.argv.slice(2)); console.log(r.tekst); process.exitCode = r.kod; }
   catch (e) { console.error('BŁĄD: ' + e.message); process.exitCode = 1; }
-} else module.exports = { main, dodaj, rekord, wczytaj };
+} else module.exports = { main, dodaj, rekord, wczytaj, usun, ZABLOKOWANE };

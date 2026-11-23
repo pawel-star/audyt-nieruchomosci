@@ -2,6 +2,12 @@
 
 Dwa numery wersji: aplikacja (`APP.ver` w `index.html`, widoczny w nagłówku) i wtyczka (`version` w `wtyczka/manifest.json`, widoczny w okienku i w skanerze). Podbijaj przy każdej zmianie funkcjonalnej.
 
+## Aplikacja 1.10 · lista znalezionych 1.2 · 2026-11-23: bez abyhom.pl
+- abyhom.pl jest pomijany zawsze, niezależnie od profilu: w zapytaniach Google (`-site:abyhom.pl` ponad 12 domen z profilu) i w prompcie szukania. Serwis przekleja ogłoszenia z OLX, także stare i nieaktualne, i tylko łapie kliknięcia.
+- `znalezione.js usun <Z12 …>` albo `usun --domena <domena>`: usuwa ogłoszenia z listy (przy domenie zdejmuje jej linki, a ogłoszenie bez innych linków znika). Kopia przed zapisem jak zawsze.
+- `znalezione.js dodaj` nie zapisuje ogłoszeń z serwisów z listy `ZABLOKOWANE` (dziś abyhom.pl) i podaje, ile pominął.
+- Z listy znalezionych usunięte 49 ogłoszeń z abyhom.pl.
+
 ## Aplikacja 1.9 · 2026-11-18: status Nieaktualne i ogłoszenia do decyzji
 - Nowy status bazy „Nieaktualne” (ogłoszenie zniknęło: sprzedane albo zdjęte), z własnym kolorem. Razem z „Niezainteresowany” nie liczy się do „Aktywnych”, a przegląd zmian go nie sprawdza.
 - Ogłoszenie, które zniknęło w przeglądzie, trafia do pomarańczowej ramki „Zniknęły z Otodom, do decyzji” na górze zakładki Oferty: link do sprawdzenia i dwa przyciski, „Nieaktualne” (zmienia status) i „Nadal jest” (zamyka punkt). Przegląd zapisuje zniknięcie jako punkt „Do sprawdzenia” i sam statusu nie zmienia.

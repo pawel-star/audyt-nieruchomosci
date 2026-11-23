@@ -651,7 +651,7 @@ gumtree.pl
 sprzedajemy.pl
 oferty.net
 adresowo.pl
-szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania, dlatego do każdego trafia maksymalnie 12 pierwszych domen.</span></div>
+szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania, dlatego do każdego trafia maksymalnie 12 pierwszych domen. Do tego zawsze dochodzi abyhom.pl, który przekleja stare ogłoszenia z OLX.</span></div>
   </div>
 </details>
 
@@ -759,9 +759,12 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
 (function(){
 const f=document.getElementById('f');
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const APP={nazwa:'Szukacz nieruchomości',ver:'1.9'};
+const APP={nazwa:'Szukacz nieruchomości',ver:'1.10'};
 $('#ver').textContent='v'+APP.ver;
 const LS_CUR='szukacz.current', LS_PROF='szukacz.profiles', LS_THEME='szukacz.theme';
+/* serwisy pomijane zawsze, niezależnie od profilu: abyhom.pl przekleja stare ogłoszenia z OLX i łapie kliknięcia (ta sama lista co ZABLOKOWANE w znalezione.js) */
+const ZAWSZE_POMIJANE=['abyhom.pl'];
+const pomijaneDomeny=s=>[...new Set([...ZAWSZE_POMIJANE,...(s.pomijane||DEFAULT_POMIJANE)])];
 const DEFAULT_POMIJANE=$('#pomijane').defaultValue.split('\n').map(x=>x.trim()).filter(Boolean);
 // słowa w nazwach grup FB, które skaner pomija (te same co domyślne we wtyczce)
 const GRUPY_NIE_DOMYSLNE=['oddam','oddaję','za darmo','gratis','praca','zatrudnię','ubrania','ciuchy','motoryzacja','zwierzęta','zgubione','znalezione'];
@@ -890,7 +893,7 @@ function wiekDni(v){if(v===undefined||v===null||v==='')return 0;if(v==='d')retur
 const g=(q,s)=>{const n=wiekDni(s.wiek);return 'https://www.google.com/search?q='+enc(q)+(n?'&tbs=qdr:d'+n:'');};
 const fbG=q=>'https://www.facebook.com/search/groups/?q='+enc(q);
 const fbP=q=>'https://www.facebook.com/search/posts/?q='+enc(q);
-function excl(s){return (s.pomijane||DEFAULT_POMIJANE).slice(0,12).map(d=>'-site:'+d).join(' ');}
+function excl(s){return [...new Set([...ZAWSZE_POMIJANE,...(s.pomijane||DEFAULT_POMIJANE).slice(0,12)])].map(d=>'-site:'+d).join(' ');}
 function groupIdFromUrl(u){const m=u.match(/facebook\.com\/groups\/([^/?#]+)/i);return m?m[1]:null;}
 
 function buildSearches(s){
@@ -998,7 +1001,7 @@ function buildPrompt(s){
   if(s.zdjeciaMin)req.push('minimum '+s.zdjeciaMin+' zdjęć');
   if(s.zPlanem)req.push('z rzutem lub planem');if(s.zTelefonem)req.push('z numerem telefonu');if(s.zAdresem)req.push('z ulicą lub dokładnym adresem');
   if(req.length)L.push('\nWymagania wobec samego ogłoszenia: '+req.join('; ')+'.');
-  const pom=(s.pomijane||DEFAULT_POMIJANE);
+  const pom=pomijaneDomeny(s);
   L.push('\nGdzie szukać. NIE korzystaj z tych portali i pomiń wyniki, które z nich pochodzą: '+pom.join(', ')+'.');
   const src=['strony biur nieruchomości z '+(s.miasto||'tego terenu')+' i okolic (sekcje „oferty” na ich własnych stronach)','lokalne portale ogłoszeniowe i gazety z regionu','publiczne grupy i strony na Facebooku z ogłoszeniami nieruchomości z tego terenu','ogłoszenia bezpośrednio od właścicieli (strony typu „bez pośredników”)'];
   const Z={agencje:'przetargi Agencji Mienia Wojskowego (amw.com.pl) i KOWR (Biuletyn Informacji Publicznej KOWR)',spoldzielnie:'przetargi spółdzielni mieszkaniowych na lokale',komornik:'licytacje komornicze (elicytacje.komornik.pl i obwieszczenia)',gmina:'przetargi gmin i Skarbu Państwa (BIP)',deweloper:'strony deweloperów z tego terenu',syndyk:'sprzedaż z masy upadłości przez syndyków',tablice:'lokalne tablice i gazety ogłoszeniowe'};
