@@ -5,7 +5,7 @@ const {fresh}=require('./harness.js');
 const ROOT=path.join(__dirname,'..'), INDEX=path.join(ROOT,'index.html');
 const TMP=fs.mkdtempSync(path.join(os.tmpdir(),'audyt-research-'));
 let err=0; const blad=m=>{err++;console.log('BŁĄD: '+m);};
-const run=(args)=>cp.execFileSync('node',[path.join(ROOT,'research.js')].concat(args),{cwd:ROOT,env:Object.assign({},process.env,{AUDYT_DANE:TMP}),encoding:'utf8'});
+const run=(args)=>cp.execFileSync('node',[path.join(ROOT,'research.js')].concat(args),{cwd:ROOT,env:Object.assign({AUDYT_BEZ_RCN:'1'},process.env,{AUDYT_DANE:TMP}),encoding:'utf8'});
 
 /* 1. zlecenie z aplikacji: dom, screening, z ogłoszeniem i współrzędnymi */
 const t=fresh(INDEX);

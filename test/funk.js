@@ -87,5 +87,30 @@ for(const stan of ['pusty','screening','pelny','mieszkanie screening','mieszkani
     else console.log('  otwarcie pliku nie zmienia odpowiedzi ('+Object.keys(po.a).length+' odpowiedzi, '+Object.keys(po.n).length+' notatek)');
   }
 }
+/* od 4.2: tabela transakcji z rejestru cen przychodzi w pliku wyników jako rcn i siedzi w S.rcn */
+{
+  const rcn={ts:'2026-11-28T14:00:00Z',zrodlo:'Rejestr Cen Nieruchomości (WFS GUGiK)',kryteria:'rynek wtórny, do 400 m',promien:400,
+    oferta:{cena:619000,pow:57,m2:10860},stawka:9500,stat12:{n:3,med:9200},porown:{n:3,med:9500,q1:9000,q3:10000,max:10507},
+    polrocza:[{nazwa:'2026, I poł.',n:2,med:9300,nBlisko:2,medBlisko:9300},{nazwa:'2026, II poł.',n:0,med:null,nBlisko:0,medBlisko:null}],
+    transakcje:[{nr:1,data:'2026-10-16',adres:'Testowe 2C',pow:54.25,cena:570000,cenaTr:575000,m2:10507,odl:80,mies:1,mapa:'https://example.org/m',
+      ogl:[{url:'https://example.org/o',portal:'Otodom',cenaOfert:599000,pokoje:3,opis:'zadbane <b>',pewnosc:'wysoka'}]},
+      {nr:2,data:'2026-01-16',adres:'Testowe 2C',pow:57.03,cena:565000,m2:9907,odl:80,mies:10,ogl:[]},
+      {nr:3,data:'2025-10-31',adres:'Testowe 2E',pow:57.65,cena:550000,m2:9540,odl:145,mies:13,ogl:[]}]};
+  const t=fresh(NEW,{globals:{AUDYT_WYNIKI:{ts:'2026-11-28T14:00:00Z',zakres:'m9',klucz:{adres:'Testowe 2C'},podsumowanie:'',
+    tekst:'### Dane z ogłoszenia  `ogl`\n- rynek_m2: 9500\n',rcn}}});
+  t.run("S.meta.typ='mieszkanie';S.tryb='pelny';S.meta.adres='Testowe 2C';S.meta.cena='619000';S.meta.powDom='57';przyjmijWyniki(false);");
+  console.log('\n[ceny z rejestru]');
+  if(t.run('!(S.rcn&&S.rcn.transakcje.length===3&&S.meta.rynekM2==="9500")')){err++;console.log('BŁĄD: rcn albo stawka nie weszły');}
+  sprawdz('sekcja Cena z tabelą',t,"viewModule(M.find(m=>m.id==='m9'))",500);
+  const h=t.els.view.innerHTML;
+  if(h.indexOf('example.org/o')<0||h.indexOf('zadbane <b>')>=0){err++;console.log('BŁĄD: karta bez linku do ogłoszenia albo bez escapowania');}
+  else console.log('  karta: link do dawnego ogłoszenia jest, opis escapowany');
+  sprawdz('raport pełny z tabelą',t,"RAP_WIDOK='';viewReport()",500);
+  if(t.els.view.innerHTML.indexOf('Ceny transakcyjne z rejestru')<0||t.els.view.innerHTML.indexOf('Dla porównania')<0){err++;console.log('BŁĄD: raport albo pismo bez cen z rejestru');}
+  else console.log('  raport i pismo mają ceny z rejestru');
+  sprawdz('raport screeningu z tabelą',t,"S.tryb='screening';viewReport()",500);
+  sprawdz('sekcja Cena bez danych',t,"S.rcn={};S.tryb='pelny';viewModule(M.find(m=>m.id==='m9'))",200);
+  sprawdz('stary audyt bez S.rcn',t,"delete S.rcn;migruj();viewReport()",200);
+}
 console.log(`\n${n} wywołań, ${err} błędów`);
 process.exit(err?1:0);

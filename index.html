@@ -173,6 +173,9 @@ details.hlp[open] summary::before{content:"▾ "}
 .suntab{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 .suntab th,.suntab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
 .suntab th{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--tx3);font-weight:700}
+.rcnwrap{overflow-x:auto}.suntab td.n,.report td.n{text-align:right;white-space:nowrap}
+.rcnwrap td:first-child{white-space:nowrap}.card .rcnwrap a,.card .lead a,.card p a{color:#7dabf8}.report .rcnwrap a{color:#1d4ed8}
+.rcnogl{font-size:11.5px;color:var(--tx2);margin-top:3px;line-height:1.4}.report .rcnogl{color:#555}
 @media (max-width:640px){.sungrid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:420px){.sungrid{grid-template-columns:1fr 1fr}.sunmeta{font-size:10px}}
 #mapSun{height:340px;border-radius:10px;margin-top:11px;border:1px solid var(--line);background:var(--panel2);position:relative;z-index:0}
@@ -412,6 +415,7 @@ function migruj(){
   if(!S.meta||typeof S.meta!=='object')S.meta={};
   if(S.meta.typ!=='mieszkanie')S.meta.typ='dom';   // audyty sprzed 4.0 to domy z działką
   if(S.wyn===undefined)S.wyn=null;
+  if(!S.rcn||typeof S.rcn!=='object')S.rcn={};
   /* 3.1 nadpisywał dane audytu ogłoszeniem i trzymał poprzednie w S.scr.zmiany.
      Odtwarzam obie wersje: ogłoszenie do S.ogl, wcześniejszy wpis wraca do S.meta. */
   if(Array.isArray(S.scr.zmiany)&&S.meta)S.scr.zmiany.forEach(x=>{S.ogl[x.pole]=x.nowe;S.meta[x.pole]=x.stare;});
@@ -449,7 +453,7 @@ function note(k,v){ S.n[k]=v; if(v&&v.trim())mark(k,'reczne'); save(); paintBar(
 /* ============================================================
    TOŻSAMOŚĆ APLIKACJI
    ============================================================ */
-const APP={name:'Audyt Nieruchomości', ver:'4.0', data:'listopad 2026',
+const APP={name:'Audyt Nieruchomości', ver:'4.2', data:'listopad 2026',
   prawo:'stan prawny: sierpień 2026'};
 
 /* ============================================================
@@ -691,6 +695,9 @@ function przyjmijWyniki(wymus){
   const {A,og}=wczytajOdpowiedz(w.tekst);
   const uw=importUwagi(A,true);
   S.wyn={ts:w.ts,n:A.n,notes:A.notes,zakres:w.zakres||'',podsumowanie:w.podsumowanie||''};
+  /* od 4.2 research przynosi tabelę transakcji z rejestru cen (z linkami i dawnymi ogłoszeniami);
+     nowsza zastępuje starszą, bo dotyczy tej samej nieruchomości */
+  if(w.rcn&&typeof w.rcn==='object'&&Array.isArray(w.rcn.transakcje))S.rcn=w.rcn;
   save();
   WYNMSG=`<div class="msg ok" style="margin:0 0 9px"><b>Wczytałem wyniki z Claude Code (${esc(dataPl(w.ts))}): ${A.n} ${odm(A.n,'odpowiedź','odpowiedzi','odpowiedzi')}${A.notes?' i '+A.notes+' '+odm(A.notes,'notatkę','notatki','notatek'):''}.</b>
     ${ogloszenieMsg(og)}${A.skipped?'<br>Pominięto '+A.skipped+' nierozpoznanych wartości.':''}${uw?'<br>'+uw:''}
@@ -3266,6 +3273,85 @@ const BADGE={auto:'<span class="badge b-auto">automat</span>',
   field:'<span class="badge b-field">w terenie</span>',info:''};
 const BADGE_PROMPT='<span class="badge b-semi">prompt</span>';
 
+/* ---------- CENY TRANSAKCYJNE Z REJESTRU (od 4.2) ----------
+   S.rcn przychodzi z research.js: mediany, półrocza, lista porównywalnych transakcji
+   z linkiem do mapy RCN i dawnymi ogłoszeniami tych lokali. Do 4.1 wynik researchu mieścił
+   się tylko w kodzie c_rcn i notatce, więc daty, adresy i linki ginęły. */
+function rcnMa(){return !!(S.rcn&&Array.isArray(S.rcn.transakcje)&&S.rcn.transakcje.length);}
+function rcnOglHtml(x){
+  return (x.ogl||[]).map(o=>`<div class="rcnogl"><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.portal||'ogłoszenie')}</a>`
+    +`${o.dataOgl?' '+esc(o.dataOgl):''}${o.cenaOfert?': '+fmt(o.cenaOfert)+' zł'+(x.cena?' → '+fmt(x.cena)+' zł ('+((d=>(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(0))((x.cena-o.cenaOfert)/o.cenaOfert*100))+'%)':''):''}`
+    +`${[o.pokoje?o.pokoje+' pok.':'',o.pietro?'piętro '+o.pietro:'',o.rok?'rok '+o.rok:''].filter(Boolean).map(v=>', '+esc(String(v))).join('')}`
+    +`${o.opis?'. '+esc(o.opis):''}${o.pewnosc?' <i>(dopasowanie: '+esc(o.pewnosc)+')</i>':''}</div>`).join('');
+}
+function rcnTabela(r,druk){
+  const ile=druk?r.transakcje.length:Math.min(r.transakcje.length,RCN_POKAZ);
+  /* w karcie pierwsze wiersze po odległości plus każda transakcja z dawnym ogłoszeniem */
+  const wiersze=r.transakcje.filter((x,i)=>i<ile||(x.ogl||[]).length).map(x=>`<tr><td>${esc(x.data)}</td><td>${esc(x.adres)}${x.kond?'<br><small>kondygnacja '+esc(x.kond)+'</small>':''}${rcnOglHtml(x)}</td>
+    <td class="n">${x.pow?String(x.pow).replace('.',','):'—'}</td><td class="n">${fmt(x.cena)}${x.cenaTr?'<br><small>z dodatkami '+fmt(x.cenaTr)+'</small>':''}</td>
+    <td class="n"><b>${x.m2?fmt(x.m2):'—'}</b></td><td class="n">${fmt(x.odl)} m</td>
+    <td>${x.mapa?`<a href="${esc(x.mapa)}" target="_blank" rel="noopener">mapa</a>`:''}</td></tr>`).join('');
+  return `<div class="rcnwrap"><table class="${druk?'':'suntab'}"><tr><th>Akt</th><th>Adres i dawne ogłoszenie</th><th>m²</th><th>Cena</th><th>zł/m²</th><th>Odległość</th><th></th></tr>${wiersze}</table></div>
+    ${!druk&&r.transakcje.filter((x,i)=>i<ile||(x.ogl||[]).length).length<r.transakcje.length?`<button class="btn sm sec" style="margin-top:8px" onclick="RCN_POKAZ=999;render()">Pokaż wszystkie (${r.transakcje.length})</button>`:''}`;
+}
+let RCN_POKAZ=12;
+function rcnPodsumowanie(r){
+  const o=r.oferta||{}, p=r.porown||{}, s12=r.stat12||{};
+  const nasza=o.m2||(+S.meta.cena&&+S.meta.powDom?Math.round(S.meta.cena/S.meta.powDom):0);
+  const proc=nasza&&p.med?(nasza-p.med)/p.med*100:null;
+  let t=`<b>${p.n} ${odm(p.n,'porównywalna transakcja','porównywalne transakcje','porównywalnych transakcji')}</b> (${esc(r.kryteria||'')}): mediana <b>${p.med?fmt(p.med):'—'} zł/m²</b>`
+    +(p.q1?`, połowa między ${fmt(p.q1)} a ${fmt(p.q3)}, najwyżej ${fmt(p.max)} zł/m²`:'')+'.';
+  if(s12.n)t+=` Cała okolica w ostatnich 12 miesiącach: ${s12.n} ${odm(s12.n,'transakcja','transakcje','transakcji')}, mediana ${fmt(s12.med)} zł/m².`;
+  if(nasza&&proc!=null){
+    const powDom=+S.meta.powDom||o.pow||0;
+    t+=` <br>Oferta: <b>${fmt(nasza)} zł/m²</b>, czyli ${proc>=0?'o '+proc.toFixed(0)+'% powyżej':'o '+Math.abs(proc).toFixed(0)+'% poniżej'} mediany.`;
+    const wyzej=r.transakcje.filter(x=>x.m2&&x.m2>=nasza).length;
+    t+=wyzej?` Za metr ${wyzej===1?'jedna transakcja':wyzej+' '+odm(wyzej,'transakcja','transakcje','transakcji')} z listy ${wyzej===1?'była':'były'} równie albo bardziej droga.`:` Żadna transakcja z listy nie była tak droga za metr.`;
+    if(powDom&&p.med)t+=` Dla ${String(powDom).replace('.',',')} m² wychodzi ${fmt(p.med*powDom)} zł przy medianie${p.q3?', '+fmt(p.q3*powDom)+' zł przy górnej ćwiartce':''}${p.max?' i '+fmt(p.max*powDom)+' zł przy najdroższej sprzedaży':''}.`;
+  }
+  return t;
+}
+function rcnPolrocza(r,druk){
+  const P=(r.polrocza||[]).filter(x=>x.n);
+  if(!P.length)return '';
+  return `<div class="rcnwrap"><table class="${druk?'':'suntab'}"><tr><th>Półrocze</th><th>Cała okolica</th><th>Do ${fmt(r.promien||0)} m</th></tr>
+    ${P.map(x=>`<tr><td>${esc(x.nazwa)}</td><td class="n">${x.med?fmt(x.med):'—'} (${x.n})</td><td class="n">${x.medBlisko?fmt(x.medBlisko):'—'} (${x.nBlisko})</td></tr>`).join('')}</table></div>
+    <p style="font-size:11.5px;${druk?'color:#666':'color:var(--tx3)'};margin-top:5px">Mediana zł/m², w nawiasie liczba transakcji. Przy kilku sprzedażach w półroczu jedna transakcja przesuwa medianę o kilka procent.</p>`;
+}
+function rcnCard(){
+  if(!rcnMa())return `<div class="card"><h3 style="margin-top:0">Ceny transakcyjne z rejestru</h3>
+    <p class="lead" style="margin:0">Tabeli transakcji jeszcze nie ma. Przy researchu w Claude Code skrypt pobiera ją sam z Rejestru Cen Nieruchomości
+    (data aktu, adres, metraż, cena, link do mapy), a podagent szuka dawnych ogłoszeń tych lokali, żeby porównać ich standard.</p></div>`;
+  const r=S.rcn, ogl=r.transakcje.filter(x=>(x.ogl||[]).length).length;
+  return `<div class="card"><h3 style="margin-top:0">Ceny transakcyjne z rejestru</h3>
+    <p class="lead">${rcnPodsumowanie(r)}</p>
+    ${rcnTabela(r,false)}
+    <h3>Jak zmieniały się ceny</h3>${rcnPolrocza(r,false)}
+    <p style="font-size:11.5px;color:var(--tx3);margin-top:8px">Źródło: ${esc(r.zrodlo||'Rejestr Cen Nieruchomości')}, pobrane ${esc(dataPl(r.ts))}.
+      ${ogl?'Dawne ogłoszenia znalezione dla '+ogl+' '+odm(ogl,'transakcji','transakcji','transakcji')+'; dopasowanie po metrażu i dacie, bo ogłoszenia rzadko podają numer budynku.':'Dawnych ogłoszeń tych lokali nie znaleziono albo jeszcze ich nie szukano.'}
+      Rejestr nie podaje stanu lokalu, a piętro tylko czasem. ${r.mapa?`<a href="${esc(r.mapa)}" target="_blank" rel="noopener">Mapa transakcji w geoportalu</a>.`:''}</p></div>`;
+}
+function rcnRaport(){
+  if(!rcnMa())return '';
+  const r=S.rcn;
+  return `<h2>Ceny transakcyjne z rejestru</h2><p style="font-size:13px">${rcnPodsumowanie(r)}</p>${rcnTabela(r,true)}
+    <h2>Ceny w czasie</h2>${rcnPolrocza(r,true)}
+    <p style="font-size:11.5px;color:#666">Źródło: ${esc(r.zrodlo||'Rejestr Cen Nieruchomości')}, pobrane ${esc(dataPl(r.ts))}. Rejestr nie podaje stanu lokalu.</p>`;
+}
+/* trzy najbliższe porównywalne sprzedaże jako akapit pisma negocjacyjnego */
+function rcnPismo(){
+  if(!rcnMa()||!S.rcn.porown||!S.rcn.porown.med)return '';
+  /* najbardziej podobne, nie po prostu najbliższe: odległość, metraż i świeżość razem */
+  const r=S.rcn, pw=+S.meta.powDom||(r.oferta||{}).pow||0;
+  const ocena=x=>x.odl/100+(pw&&x.pow?Math.abs(x.pow-pw)/5:0)+(x.mies||0)/12;
+  const x3=r.transakcje.filter(x=>x.m2).slice().sort((a,b)=>ocena(a)-ocena(b)).slice(0,3);
+  const nasza=+S.meta.cena&&+S.meta.powDom?Math.round(S.meta.cena/S.meta.powDom):(r.oferta||{}).m2||0;
+  return '\nDla porównania, według Rejestru Cen Nieruchomości w ostatnich 24 miesiącach w promieniu '+fmt(r.promien)+' m sprzedano '
+    +r.porown.n+' '+odm(r.porown.n,'podobny lokal','podobne lokale','podobnych lokali')+' po medianie '+fmt(r.porown.med)+' zł/m²'
+    +(nasza?', a cena ofertowa to '+fmt(nasza)+' zł/m²':'')+'. Najbardziej podobne transakcje:\n'
+    +x3.map(x=>'- '+x.data+', '+x.adres+', '+String(x.pow).replace('.',',')+' m², '+fmt(x.cena)+' zł ('+fmt(x.m2)+' zł/m²)').join('\n')+'\n';
+}
+
 function viewModule(m){
   if(!m)return;
   const cs=m.checks.filter(wTrybie), wszystkie=m.checks.filter(dlaTypu).length;
@@ -3280,6 +3366,7 @@ function viewModule(m){
   /* karta nasłonecznienia liczy się lokalnie i nic nie kosztuje, więc jest w obu trybach,
      choć samo pytanie g_slonce dochodzi dopiero w pełnym audycie */
   if(m.id==='m1')h+=sunCard();
+  if(m.id==='m9')h+=rcnCard();
   if(m.auto==='poi')h+=poiCard();
   h+='<div class="card">';
   cs.forEach((c,i)=>{h+=renderCheck(c,i+1);});
@@ -5801,6 +5888,7 @@ function viewReportScreening(){
       <tr><td class="rr">${w.red.length}</td><td class="ry">${w.yel.length}</td><td>${w.spr}/${w.cs.length}</td>
         <td>${cena?fmt(cena)+' zł'+(S.meta.powDom?' &middot; '+fmt(cena/S.meta.powDom)+' zł/m²':''):'—'}</td></tr>
     </table>
+    ${rcnRaport()}
 
     ${w.red.length?`<h2>Czerwone flagi</h2>
       <table><tr><th>Sekcja</th><th>Ustalenie</th></tr>${w.red.map(x=>`<tr><td>${esc(x.mname)}</td>
@@ -5915,7 +6003,7 @@ dziękuję za możliwość obejrzenia nieruchomości${S.meta.adres?' przy '+S.me
 Jestem zainteresowany zakupem, natomiast przed złożeniem wiążącej oferty przeprowadziłem szczegółową analizę stanu prawnego i technicznego. Wykazała ona okoliczności, które wpływają na wartość nieruchomości i wiążą się z nakładami po mojej stronie:
 
 ${args.length?args.map((a,i)=>(i+1)+'. '+a.arg+(a.kwota?'  (szacunek: '+fmt(a.kwota)+' zł)':'')).join('\n'):'(uzupełnij po wypełnieniu audytu)'}${pozostale>0?'\n\nPoza powyższymi zidentyfikowałem jeszcze '+pozostale+' drobniejszych kwestii, które chętnie omówię przy spotkaniu.':''}
-${zdanieKoszt}
+${rcnPismo()}${zdanieKoszt}
 ${zdanieCena}
 
 Jestem gotów sfinalizować transakcję szybko i bez zbędnych formalności. Jeśli powyższa propozycja jest do rozważenia, proponuję zawarcie umowy przedwstępnej z warunkami dotyczącymi ${red.length?'wyjaśnienia wskazanych kwestii prawnych oraz ':''}stanu technicznego budynku.
@@ -5974,6 +6062,8 @@ Z poważaniem`;
     <p style="font-size:12.5px;color:#555;margin-top:6px">Sprawdzone to punkty, którymi się zająłeś, razem z tymi, gdzie rejestr
       nie dał odpowiedzi. Rozstrzygnięte to te, które mają wybraną odpowiedź i wchodzą do oceny.
       ${bezRoz.length?'Różnicę robi '+bezRoz.length+' '+(bezRoz.length===1?'punkt':'punktów')+' sprawdzonych bez rozstrzygnięcia — lista niżej.':''}</p>
+
+    ${rcnRaport()}
 
     <h2>Podział pracy: raport a twoje oględziny</h2>
     <p style="font-size:12.5px;color:#555">Płatny raport o terenie (rzędu 100–300 zł) odczytuje dane z rejestrów i map.

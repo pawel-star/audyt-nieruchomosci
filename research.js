@@ -64,7 +64,8 @@ function pytania(t,z){
   return z.pytania.map(id=>po[id]).filter(Boolean);
 }
 const uzyjScr=(z,c)=>(z.tryb==='screening'&&c.scr)?c.scr:(c.task||c.scr);
-const PRZEGLADARKA_RE=/isok|powodz|powódź|osuwisk|sopo|rejestr cen|ceny transakcyjn|rcn|e-mapa|geoportal powiatow|street view|zdjęcia|zdjecia|google maps/i;
+// Ceny transakcyjne (RCN) idą przez WFS od 4.1, więc nie oznaczają pakietu jako przeglądarkowego.
+const PRZEGLADARKA_RE=/isok|powodz|powódź|osuwisk|sopo|e-mapa|geoportal powiatow|street view|zdjęcia|zdjecia|google maps/i;
 
 function zrodlaHttp(z){
   const d=z.dzialka||{};
@@ -72,6 +73,7 @@ function zrodlaHttp(z){
   const f=n=>n.toFixed(6);
   const bb=(r)=>lat!=null?`${f(lat-r)},${f(lon-r)},${f(lat+r)},${f(lon+r)}`:'<lat-r>,<lon-r>,<lat+r>,<lon+r>';
   const xy=lat!=null?`${f(lon)},${f(lat)}`:'<lon>,<lat>';
+  const bbWfs=(r)=>(lat!=null?`${f(lat-r)},${f(lon-r*1.6)},${f(lat+r)},${f(lon+r*1.6)}`:'<lat-r>,<lon-r>,<lat+r>,<lon+r>')+',urn:ogc:def:crs:EPSG::4326';
   const gfi=(host,layers,fmt,r)=>`${host}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${layers}&QUERY_LAYERS=${layers}&INFO_FORMAT=${fmt}&CRS=EPSG:4326&BBOX=${bb(r)}&WIDTH=101&HEIGHT=101&I=50&J=50&STYLES=&FORMAT=image/png`;
   const gdos='GDOS:ParkiNarodowe,GDOS:Rezerwaty,GDOS:ParkiKrajobrazowe,GDOS:ObszaryChronionegoKrajobrazu,GDOS:ObszarySpecjalnejOchrony,GDOS:SpecjalneObszaryOchrony,GDOS:UzytkiEkologiczne,GDOS:ZespolyPrzyrodniczoKrajobrazowe';
   return `## Źródła przez HTTP (odpowiadały ${SPRAWDZONE}; adresy podstawione pod tę nieruchomość)
@@ -92,7 +94,8 @@ ${lat==null?'Współrzędnych nie ma w zleceniu: najpierw ustal je z adresu (Nom
 7. **Otoczenie z OpenStreetMap (Overpass):** POST na \`https://overpass-api.de/api/interpreter\` z nagłówkiem \`-A "audyt-nieruchomosci/1.0"\` (bez User-Agent odpowiada 406) i \`--data-urlencode 'data=[out:json][timeout:25];(node(around:3000,${lat!=null?f(lat):'<lat>'},${lat!=null?f(lon):'<lon>'})[landuse];way(around:3000,${lat!=null?f(lat):'<lat>'},${lat!=null?f(lon):'<lon>'})[highway~"motorway|trunk|primary"];);out center 50;'\`. Serwer bywa przeciążony (502): odczekaj i ponów raz.
 8. **Adres na współrzędne (Nominatim):** \`https://nominatim.openstreetmap.org/search?q=<adres>&format=json&limit=3\` z nagłówkiem User-Agent jak wyżej.
 9. **Ogłoszenie:** \`curl -sL -m 40 -A "Mozilla/5.0" "<link>"\`. Otodom oddaje stronę z danymi w JSON (\`__NEXT_DATA__\`): cena, metraż, rok, piętro, forma własności, opis. OLX odrzuca zwykłe zapytania, Facebook wymaga logowania: wtedy przeglądarka, a gdy i ona nie pomoże, napisz to w notatce.
-10. **Ceny transakcyjne (Rejestr Cen Nieruchomości):** tylko przez przeglądarkę, w geoportalu (mapy.geoportal.gov.pl, warstwa Rejestr Cen Nieruchomości) albo w geoportalu powiatu. Gdy nie da się ich odczytać, podaj ceny ofertowe z portali i zaznacz wprost, że to oferty, nie transakcje.
+10. **Ceny transakcyjne (Rejestr Cen Nieruchomości, WFS GUGiK), bez przeglądarki.** Zadanie o cenach transakcyjnych wykonaj tą usługą zamiast klikać w mapę geoportalu. Lokale (segmenty i mieszkania sprzedane jako lokal z udziałem w gruncie): \`https://mapy.geoportal.gov.pl/wss/service/rcn?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms:lokale&COUNT=500&BBOX=${bbWfs(0.01)}\`
+   Domy: to samo z \`TYPENAMES=ms:budynki\`, działki niezabudowane: \`ms:dzialki\`. W BBOX najpierw szerokość, potem długość, z dopiskiem \`urn:ogc:def:crs:EPSG::4326\`, inaczej wynik jest pusty. Odpowiedź to GML (XML), punkty w EPSG:2180. Pola: \`DOK_DATA\` (data aktu), \`TRAN_CENA_BRUTTO\`, \`TRAN_RODZAJ_TRANS\` (bierz \`wolnyRynek\`), \`TRAN_RODZAJ_RYNKU\`, \`LOK_POW_UZYT\` / \`BUD_POW_UZYT\`, \`NIER_POW_GRUNTU\`, \`NIER_PRAWO\`, \`LOK_ADRES\` / \`BUD_ADRES\`, \`LOK_FUNKCJA\`. Odległość od działki policz z punktu (środek działki z ULDK jest w tym samym układzie). Gdy wyniku jest mało, poszerz BBOX; gdy wraca równo 500 (limit COUNT), zawęź BBOX albo pobierz kolejną stronę z \`STARTINDEX=500\` (adres jest też w atrybucie \`next\` odpowiedzi). Przeglądarka (geoportal krajowy albo powiatu) tylko wtedy, gdy usługa nie odpowiada; gdy i ona zawiedzie, podaj ceny ofertowe z portali i zaznacz wprost, że to oferty, nie transakcje.
 11. **BIP gminy, zarządy dróg, GDDKiA, strony wspólnot i spółdzielni:** WebFetch albo curl. Szukaj w Google tylko przez WebSearch, nie przez przeglądarkę.
 12. **Zdjęcia elewacji, Street View, geoportale powiatowe, hydroportal:** wbudowana przeglądarka (Claude Browser), tylko odczyt. Pracuj w niej po jednej stronie naraz i zamykaj zakładki po sobie, bo inne pakiety mogą korzystać z tej samej przeglądarki.`;
 }
@@ -172,16 +175,39 @@ function start(arg){
   const pk=pakiety(z,cs);
   const zOgl=z.tryb==='screening'||!z.dzialka.id;
   if(zOgl)pk.unshift({nazwa:'Ogłoszenie i działka',cs:[],ogl:true,przegladarka:!z.dzialka.id});
+  /* ceny transakcyjne pobiera sam skrypt, gdy w zleceniu jest c_rcn i znane są współrzędne */
+  let rcn=null, rcnInfo='';
+  if(cs.some(c=>c.id==='c_rcn')){
+    if(process.env.AUDYT_BEZ_RCN)rcnInfo='pominięte (AUDYT_BEZ_RCN)';
+    else if(z.dzialka.lat==null||z.dzialka.lon==null)rcnInfo='brak współrzędnych w zleceniu, ceny zbierze podagent z pytania c_rcn';
+    else{
+      const warstwa=z.typ==='mieszkanie'?'lokale':'budynki';
+      try{rcn=rcnAnaliza(z,t,rcnPobierz(+z.dzialka.lat,+z.dzialka.lon,warstwa),warstwa);
+        fs.writeFileSync(path.join(dir,'rcn.json'),JSON.stringify(rcn,null,1));
+        rcnInfo=`${rcn.wszystkich} rekordów, ${rcn.porown.n} porównywalnych transakcji (do ${rcn.promien} m), mediana ${rcn.porown.med||'—'} zł/m²`;}
+      catch(e){rcn=null;rcnInfo='nie udało się ('+e.message+'), ceny zbierze podagent z pytania c_rcn';}
+    }
+    if(rcn&&rcn.transakcje.length)pk.push({nazwa:'Dawne ogłoszenia sprzedanych '+(z.typ==='mieszkanie'?'mieszkań':'domów'),cs:[],rcnOgl:true,przegladarka:false});
+  }
   const zrodla=zrodlaHttp(z);
   const plan=[];
   pk.forEach((p,i)=>{
-    const nr=i+1, plik=path.join(dir,`pakiet-${nr}.md`), odp=path.join(dir,`odpowiedz-${nr}.md`);
+    const nr=i+1, plik=path.join(dir,`pakiet-${nr}.md`), odp=path.join(dir,p.rcnOgl?'ogloszenia-rcn.json':`odpowiedz-${nr}.md`);
+    if(p.rcnOgl){
+      fs.writeFileSync(plik,pakietOgloszenRcn(z,rcn,nr,pk.length,odp));
+      plan.push({nr,nazwa:p.nazwa,plik,odp,zadania:Math.min(RCN_OGL_ILE,rcn.transakcje.length),przegladarka:false,ids:[],json:true});
+      return;
+    }
     let md=naglowekKontekstu(z,nr,pk.length,p.nazwa);
     if(Object.keys(z.odpowiedzi).length&&p.cs.some(c=>c.odp))md+='\nNa te pytania audyt ma już odpowiedź, zweryfikuj ją i popraw, jeśli źródła mówią co innego:\n'
       +p.cs.filter(c=>c.odp).map(c=>`- ${c.id}: ${c.odp}`).join('\n')+'\n';
     md+='\n'+zasady(odp)+'\n\n'+zrodla+'\n\n## Zadania\n';
     if(p.ogl)md+=blokOgloszenia(z);
     p.cs.forEach((c,k)=>{md+=`\n### Zadanie ${k+1}${c.kryt?' (KRYTYCZNE)':''}: ${c.q}  \`${c.id}\`\n${uzyjScr(z,c)}\n`;});
+    if(rcn&&p.cs.some(c=>c.id==='c_rcn'))md+=`\n## Ceny transakcyjne już pobrane (do zadania c_rcn)
+Skrypt pobrał Rejestr Cen Nieruchomości sam (${rcn.url}). Nie pobieraj go jeszcze raz. Kod c_rcn wybierz z tych liczb: oferta więcej niż 5% powyżej mediany porównywalnych = powyzej, od −5% do +5% = rynek, więcej niż 5% poniżej = ponizej. W notatce podaj medianę, liczbę transakcji i 3–5 najbliższych sprzedaży z datą. Pełna tabela trafi do aplikacji osobno.
+
+${rcnTekst(rcn)}`;
     if(p.cs.length)md+='\n'+formatOdpowiedzi(p.cs);
     else md+='\n## Format odpowiedzi\nTylko blok `ogl` opisany wyżej. Nagłówek przepisz co do znaku.\n';
     fs.writeFileSync(plik,md);
@@ -189,10 +215,140 @@ function start(arg){
   });
   fs.writeFileSync(path.join(dir,'plan.json'),JSON.stringify(plan,null,1));
   console.log(`RUN: ${run}\nFOLDER: ${dir}\nNieruchomość: ${z.adres||'(bez adresu)'}${z.dzialka.id?' · działka '+z.dzialka.id:''} · ${z.typ==='mieszkanie'?'mieszkanie':'dom'} · ${z.tryb} · zakres: ${z.zakres||'?'}`);
+  if(rcnInfo)console.log('Ceny transakcyjne (RCN): '+rcnInfo+(rcn?'\n  plik: '+path.join(dir,'rcn.json'):''));
   console.log(`Zadań: ${cs.length}${brak.length?' (pominięte, nieznane w tej wersji aplikacji: '+brak.join(', ')+')':''}, pakietów: ${plan.length}\n`);
   plan.forEach(p=>console.log(`PAKIET ${p.nr}: ${p.nazwa} (${p.zadania} ${odm(p.zadania,'zadanie','zadania','zadań')}${p.przegladarka?', może wymagać przeglądarki':''})\n  zlecenie:  ${p.plik}\n  odpowiedź: ${p.odp}`));
-  console.log(`\nDla każdego pakietu uruchom podagenta (general-purpose) z poleceniem:\n  „Przeczytaj w całości plik <zlecenie> i wykonaj wszystkie zadania z sekcji Zadania. Odpowiedź zapisz do pliku <odpowiedź> dokładnie w formacie z sekcji Format odpowiedzi. Nie pytaj o nic, nie zatrzymuj się, niczego nie zmieniaj w serwisach.”\nPakiety bez przeglądarki puszczaj równolegle, te z przeglądarką najwyżej dwa naraz. Potem: node research.js zapisz ${run}`);
+  console.log(`\nDla każdego pakietu uruchom podagenta (general-purpose) z poleceniem:\n  „Przeczytaj w całości plik <zlecenie> i wykonaj wszystkie zadania z sekcji Zadania. Odpowiedź zapisz do pliku <odpowiedź> dokładnie w formacie z sekcji Format odpowiedzi. Nie pytaj o nic, nie zatrzymuj się, niczego nie zmieniaj w serwisach.”\nPakiet z dawnymi ogłoszeniami zapisuje tablicę JSON (ogloszenia-rcn.json), nie blok markdown. Pakiety bez przeglądarki puszczaj równolegle, te z przeglądarką najwyżej dwa naraz. Potem: node research.js zapisz ${run}`);
 }
+/* ---------- CENY TRANSAKCYJNE (od 4.2) ----------
+   Skrypt sam pobiera Rejestr Cen Nieruchomości (WFS GUGiK) przy `start`, liczy mediany,
+   półrocza i listę porównywalnych transakcji, i zapisuje rcn.json w katalogu przebiegu.
+   Podagent pakietu z pytaniem c_rcn dostaje gotowe liczby, a osobny podagent szuka dawnych
+   ogłoszeń najbliższych sprzedaży (ogloszenia-rcn.json). `zapisz` składa to w wynik.rcn,
+   który strona trzyma w S.rcn i pokazuje w sekcji Cena, w raporcie i w piśmie.
+   Wcześniej (do 4.1) wynik szedł tylko do kodu c_rcn i notatki, więc tabela z datami i linkami
+   ginęła. AUDYT_BEZ_RCN=1 wyłącza pobieranie (test bez sieci). */
+const RCN_URL='https://mapy.geoportal.gov.pl/wss/service/rcn';
+const RCN_PROMIEN=0.009;          // stopnie szerokości, ok. 1 km; długość razy 1,6
+const RCN_OGL_ILE=10;             // ile transakcji dostaje podagent od dawnych ogłoszeń
+function rcnParsuj(xml,warstwa){
+  return xml.split('<ms:'+warstwa+' ').slice(1).map(b=>{
+    const g=tag=>{const m=b.match(new RegExp('<ms:'+tag+'[^>]*>(?:\\s*<gml:timePosition>)?([^<]*)'));return m?m[1].trim():'';};
+    const pos=((b.match(/<gml:pos>([^<]+)/)||[])[1]||'').trim().split(/\s+/).map(Number);
+    const lok=warstwa==='lokale';
+    const adr=g(lok?'LOK_ADRES':'BUD_ADRES');
+    const adres=adr.split(';').map(x=>x.replace(/^(MSC|UL|NR_PORZ|NR_LOK):/,'')).filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+    const cenaW=+g(lok?'LOK_CENA_BRUTTO':'BUD_CENA_BRUTTO')||0, cenaTr=+g('TRAN_CENA_BRUTTO')||0, cenaN=+g('NIER_CENA_BRUTTO')||0;
+    const grunt=+g('NIER_POW_GRUNTU')||0;
+    return {data:g('DOK_DATA'),dok:g('DOK_OZNACZENIE'),cena:cenaW||cenaN||cenaTr,cenaTr,pow:+g(lok?'LOK_POW_UZYT':'BUD_POW_UZYT')||0,
+      grunt:grunt?Math.round(grunt*10000):0,adres,rynek:g('TRAN_RODZAJ_RYNKU'),rodz:g('TRAN_RODZAJ_TRANS'),prawo:g('NIER_PRAWO'),
+      udz:g('NIER_UDZIAL'),funkcja:g(lok?'LOK_FUNKCJA':'BUD_RODZAJ'),id:g(lok?'LOK_ID_LOKALU':'BUD_ID_BUDYNKU'),
+      kond:g('LOK_NR_KOND'),izby:g('LOK_LICZBA_IZB'),N:pos[0]||0,E:pos[1]||0};
+  });
+}
+function rcnPobierz(lat,lon,warstwa){
+  const {execFileSync}=require('child_process');
+  const r=RCN_PROMIEN, f=n=>n.toFixed(6);
+  const bb=`${f(lat-r)},${f(lon-r*1.6)},${f(lat+r)},${f(lon+r*1.6)},urn:ogc:def:crs:EPSG::4326`;
+  let wszystkie=[], start=0, url='';
+  for(let i=0;i<5;i++){
+    url=`${RCN_URL}?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms:${warstwa}&COUNT=1000&STARTINDEX=${start}&BBOX=${bb}`;
+    let xml='';
+    for(let p=0;p<2&&!xml;p++){try{xml=execFileSync('curl',['-sL','-m','150',url],{encoding:'utf8',maxBuffer:128*1024*1024});}catch(e){xml='';}}
+    if(!xml)throw new Error('usługa nie odpowiedziała');
+    if(/ExceptionReport/.test(xml)&&xml.indexOf('<wfs:member>')<0)
+      throw new Error('usługa zwróciła błąd: '+((xml.match(/<ows:ExceptionText>([^<]{0,160})/)||[])[1]||'?').trim());
+    wszystkie=wszystkie.concat(rcnParsuj(xml,warstwa));
+    if((xml.match(/<wfs:member>/g)||[]).length<1000)break;
+    start+=1000;
+  }
+  return {rek:wszystkie,url:url.replace(/&STARTINDEX=\d+/,'')};
+}
+const kwantyl=(v,p)=>{if(!v.length)return null;v=[...v].sort((a,b)=>a-b);const k=(v.length-1)*p,i=Math.floor(k);return v[i]+(v[Math.ceil(k)]-v[i])*(k-i);};
+const okr=x=>x==null?null:Math.round(x);
+function rcnStat(lista){
+  const v=lista.filter(x=>x.m2).map(x=>x.m2);
+  return {n:v.length,med:okr(kwantyl(v,.5)),q1:okr(kwantyl(v,.25)),q3:okr(kwantyl(v,.75)),min:v.length?okr(Math.min(...v)):null,max:v.length?okr(Math.max(...v)):null};
+}
+function rcnAnaliza(z,t,pob,warstwa){
+  const d=z.dzialka, lat=+d.lat, lon=+d.lon;
+  const P=JSON.parse(t.run('JSON.stringify(doPL92('+lat+','+lon+'))'));
+  const dzis=new Date(), mies=s=>{const x=new Date(s);return (dzis-x)/(30.44*864e5);};
+  const widziane=new Set();
+  const wszystkie=pob.rek.filter(x=>{const k=x.dok+'|'+x.id+'|'+x.cena;if(widziane.has(k))return false;widziane.add(k);return true;});
+  const mieszk=warstwa==='lokale';
+  const rynkowe=wszystkie.filter(x=>x.rodz==='wolnyRynek'&&x.cena>0&&x.data&&(!x.udz||x.udz==='1/1')
+    &&(mieszk?/mieszkal/i.test(x.funkcja):/mieszkal/i.test(x.funkcja||'mieszkalny')))
+    .map(x=>Object.assign(x,{m2:x.pow>0?Math.round(x.cena/x.pow):0,odl:Math.round(Math.hypot(x.E-P.E,x.N-P.N)),mies:mies(x.data)}));
+  const wtorny=rynkowe.filter(x=>x.rynek!=='rynekPierwotny');
+  const o=z.oferta||{}, cena=+o.cena||0, pow=+o.pow||0;
+  const podobne=x=>!pow||!x.pow||(x.pow>=pow*0.7&&x.pow<=pow*1.3);
+  let promien=400, porown=[];
+  for(const r of [400,800,1500]){promien=r;porown=wtorny.filter(x=>x.mies<=24&&x.odl<=r&&podobne(x));if(porown.filter(x=>x.m2).length>=6)break;}
+  porown.sort((a,b)=>a.odl-b.odl||b.data.localeCompare(a.data));
+  const polrocza=[];
+  for(let k=5;k>=0;k--){
+    const od=new Date(dzis.getFullYear(),dzis.getMonth()<6?0:6,1); od.setMonth(od.getMonth()-6*k);
+    const doo=new Date(od); doo.setMonth(doo.getMonth()+6);
+    const w=wtorny.filter(x=>{const dd=new Date(x.data);return dd>=od&&dd<doo;});
+    const s=rcnStat(w), sb=rcnStat(w.filter(x=>x.odl<=promien));
+    polrocza.push({nazwa:od.getFullYear()+(od.getMonth()<6?', I poł.':', II poł.'),n:s.n,med:s.med,nBlisko:sb.n,medBlisko:sb.med});
+  }
+  const stat12=rcnStat(wtorny.filter(x=>x.mies<=12));
+  const sp=rcnStat(porown);
+  const nasza=cena&&pow?Math.round(cena/pow):0;
+  const mapa=(la,lo)=>`https://mapy.geoportal.gov.pl/imapnext/imap/index.html?moduleId=modulRCN&mapview=${la},${lo},1000s`;
+  const wgs=x=>{const ll=JSON.parse(t.run('JSON.stringify(zPL92('+x.E+','+x.N+'))'));return [+ll.lat.toFixed(6),+ll.lon.toFixed(6)];};
+  const transakcje=porown.slice(0,60).map((x,i)=>({nr:i+1,data:x.data,adres:x.adres,pow:x.pow,cena:x.cena,cenaTr:x.cenaTr!==x.cena?x.cenaTr:0,
+    m2:x.m2,odl:x.odl,mies:Math.round(x.mies*10)/10,kond:x.kond,izby:x.izby,grunt:x.grunt,rynek:x.rynek,mapa:mapa(...wgs(x)),ogl:[]}));
+  return {ts:new Date().toISOString(),zrodlo:'Rejestr Cen Nieruchomości (WFS GUGiK)',warstwa,url:pob.url,mapa:mapa(lat,lon),
+    wszystkich:wszystkie.length,rynkowych:wtorny.length,pierwotny:rynkowe.length-wtorny.length,
+    kryteria:`rynek wtórny, wolny rynek, całość prawa, ${mieszk?'lokale mieszkalne':'budynki mieszkalne'}, ostatnie 24 miesiące, do ${promien} m${pow?`, ${Math.round(pow*0.7)}–${Math.round(pow*1.3)} m²`:''}`,
+    promien,oferta:{cena,pow,m2:nasza,proc:nasza&&sp.med?Math.round((nasza-sp.med)/sp.med*1000)/10:null,
+      powyzej:nasza?porown.filter(x=>x.m2&&x.m2>=nasza).length:null},
+    stawka:sp.n>=3?sp.med:null,stat12,porown:sp,polrocza,transakcje};
+}
+function rcnTekst(rcn){
+  const f=n=>n==null?'—':String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+  const o=rcn.oferta;
+  let s=`Kryteria porównania: ${rcn.kryteria}.\n`;
+  s+=`- Porównywalne: ${rcn.porown.n} ${odm(rcn.porown.n,'transakcja','transakcje','transakcji')}, mediana ${f(rcn.porown.med)} zł/m² (połowa między ${f(rcn.porown.q1)} a ${f(rcn.porown.q3)}, najwyżej ${f(rcn.porown.max)}).\n`;
+  s+=`- Cała okolica, ostatnie 12 miesięcy: ${rcn.stat12.n} ${odm(rcn.stat12.n,'transakcja','transakcje','transakcji')}, mediana ${f(rcn.stat12.med)} zł/m².\n`;
+  if(o.m2)s+=`- Oferta: ${f(o.m2)} zł/m²${o.proc!=null?`, ${o.proc>0?'+':''}${String(o.proc).replace('.',',')}% wobec mediany porównywalnych`:''}${o.powyzej!=null?`; transakcji z ceną za metr równą albo wyższą od oferty: ${o.powyzej}`:''}.\n`;
+  s+='- Półrocza (mediana zł/m², cała okolica / blisko): '+rcn.polrocza.map(p=>`${p.nazwa} ${f(p.med)} (${p.n}) / ${f(p.medBlisko)} (${p.nBlisko})`).join('; ')+'.\n\n';
+  s+='| nr | data aktu | adres | m² | cena | zł/m² | odległość |\n|---|---|---|---|---|---|---|\n';
+  rcn.transakcje.forEach(x=>{s+=`| ${x.nr} | ${x.data} | ${x.adres} | ${x.pow||'—'} | ${f(x.cena)} | ${f(x.m2||null)} | ${x.odl} m |\n`;});
+  return s;
+}
+function pakietOgloszenRcn(z,rcn,nr,ile,plikOdp){
+  /* do szukania wybieram najbardziej podobne: blisko, podobny metraż, świeża data */
+  const pw=+(z.oferta||{}).pow||0;
+  const wynik=x=>x.odl/100+(pw&&x.pow?Math.abs(x.pow-pw)/5:0)+(x.mies||0)/12;
+  const lista=rcn.transakcje.slice().sort((a,b)=>wynik(a)-wynik(b)).slice(0,RCN_OGL_ILE).sort((a,b)=>a.nr-b.nr);
+  return naglowekKontekstu(z,nr,ile,'Dawne ogłoszenia sprzedanych '+(z.typ==='mieszkanie'?'mieszkań':'domów'))+`
+## Cel
+Rejestr cen podaje datę, cenę i metraż, ale nic o standardzie. Znajdź dawne (zdjęte) ogłoszenia tych samych ${z.typ==='mieszkanie'?'mieszkań':'domów'}, żeby porównać ich stan z oglądaną ofertą${(z.oferta||{}).cena?` (${z.oferta.cena} zł, ${z.oferta.pow||'?'} m²)`:''}. Ogłoszenie zwykle wisiało 1–4 miesiące przed datą aktu, a cena ofertowa była zwykle o 0–10% wyższa od transakcyjnej.
+
+## Transakcje do odszukania
+${lista.map(x=>`${x.nr}. ${x.adres}, ${x.pow||'?'} m², akt ${x.data}, ${x.cena} zł${x.kond?`, kondygnacja ${x.kond}`:''}`).join('\n')}
+
+## Jak szukać
+- WebSearch z metrażem z przecinkiem i bez („54,25 m2”, „54 m2”), nazwą osiedla albo ulicy, miejscowością i ceną zaokrągloną w górę.
+- Otodom trzyma zdjęte ogłoszenia pod tym samym linkiem: opis i adres są ukryte, ale parametry (cena, metraż, piętro, rok, czynsz, daty) są w \`__NEXT_DATA__\`.
+- Archiwum nieruchomosci-online.pl (listy dla miejscowości pokazują też ogłoszenia archiwalne), adresowo.pl, strony biur, Gratka, Morizon. Web.archive.org bywa niedostępne: spróbuj raz.
+- Pomijaj abyhom.pl. Dopasowanie uznaj tylko, gdy metraż zgadza się do 0,5 m² i miejscowość albo osiedle się zgadza. Ogłoszenia rzadko podają numer budynku, więc pewność oceniaj po metrażu, dacie, piętrze i roku budowy.
+- Na jedną transakcję wystarczą 2–3 wyszukiwania. Niczego nie zmyślaj. Tylko odczyt.
+
+## Format odpowiedzi
+Zapisz do pliku \`${plikOdp}\` (Write) samą tablicę JSON, jeden obiekt na znalezione ogłoszenie (transakcji bez ogłoszenia nie wpisuj):
+\`\`\`json
+[{"nr":1,"url":"https://…","portal":"Otodom","dataOgl":"2025-07-14","cenaOfert":598500,"pokoje":2,"pietro":"1/3","rok":2007,
+  "opis":"2–3 zdania o stanie: remont, kuchnia osobna czy aneks, łazienka, balkon, piwnica, garaż, czynsz","pewnosc":"wysoka","dlaczego":"metraż co do setnej, rok bloku, rezerwacja 3 tygodnie przed aktem"}]
+\`\`\`
+Pole \`nr\` to numer transakcji z listy wyżej. \`pewnosc\`: wysoka, średnia albo niska. Pola, których nie znasz, pomiń.
+`;
+}
+
 function katalogRun(run){
   const dir=path.join(ROBOCZE,run);
   if(!fs.existsSync(dir))throw new Error('Nie ma przebiegu '+run+'. Lista: node research.js lista');
@@ -204,8 +360,27 @@ function zapisz(run,uwagi){
   const plan=fs.existsSync(path.join(dir,'plan.json'))?JSON.parse(fs.readFileSync(path.join(dir,'plan.json'),'utf8')):[];
   const pliki=fs.readdirSync(dir).filter(f=>/^odpowiedz-\d+\.md$/.test(f)).sort((a,b)=>(+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]));
   if(!pliki.length)throw new Error('Brak plików odpowiedz-N.md w '+dir);
-  const brakujace=plan.filter(p=>!pliki.includes(path.basename(p.odp))).map(p=>p.nr);
-  const tekst=pliki.map(f=>fs.readFileSync(path.join(dir,f),'utf8').replace(/^﻿/,'').trim()).join('\n\n');
+  const brakujace=plan.filter(p=>!p.json&&!pliki.includes(path.basename(p.odp))).map(p=>p.nr);
+  /* ceny transakcyjne: rcn.json ze startu plus dawne ogłoszenia od podagenta */
+  let rcn=null, rcnUw='';
+  const fR=path.join(dir,'rcn.json');
+  if(fs.existsSync(fR)){
+    rcn=JSON.parse(fs.readFileSync(fR,'utf8'));
+    const fO=path.join(dir,'ogloszenia-rcn.json');
+    if(fs.existsSync(fO)){
+      try{const txt=fs.readFileSync(fO,'utf8'), i=txt.indexOf('['), j=txt.lastIndexOf(']');
+        const lista=JSON.parse(txt.slice(i,j+1)); let n=0;
+        lista.forEach(o=>{const x=rcn.transakcje.find(t=>t.nr===+o.nr); if(!x||!o.url||!/^https?:\/\//.test(o.url))return;
+          x.ogl.push({url:o.url,portal:o.portal||'',dataOgl:o.dataOgl||'',cenaOfert:+o.cenaOfert||0,pokoje:o.pokoje||'',pietro:o.pietro||'',
+            rok:o.rok||'',opis:String(o.opis||'').slice(0,600),pewnosc:o.pewnosc||'',dlaczego:String(o.dlaczego||'').slice(0,300)});n++;});
+        rcn.oglIle=n; rcnUw=`dawne ogłoszenia: ${n} dopasowanych`;}
+      catch(e){rcnUw='ogloszenia-rcn.json nieczytelny ('+e.message+'), pominięty';}
+    }else rcnUw='brak pliku ogloszenia-rcn.json, tabela bez dawnych ogłoszeń';
+  }
+  let tekst=pliki.map(f=>fs.readFileSync(path.join(dir,f),'utf8').replace(/^﻿/,'').trim()).join('\n\n');
+  /* stawka z rejestru idzie przez zwykły blok ogl, więc trafia do S.meta.rynekM2 tylko w puste pole,
+     a gdy podagent podał inną, strona pokaże różnicę; blok stoi na początku, żeby to stawka skryptu była „pierwsza” */
+  if(rcn&&rcn.stawka)tekst='### Dane z ogłoszenia  `ogl`\n- rynek_m2: '+rcn.stawka+'\n\n'+tekst;
   const t=kontekst(z);
   const przed=JSON.parse(t.run('JSON.stringify({a:S.a,n:S.n})'));
   const r=JSON.parse(t.run('(()=>{const r=wczytajOdpowiedz('+JSON.stringify(tekst)+');const A=r.A,og=r.og;'
@@ -220,7 +395,8 @@ function zapisz(run,uwagi){
   const flagi=JSON.parse(t.run('JSON.stringify(flagsAll().filter(f=>f.lv!=="green").map(f=>({lv:f.lv,t:f.t,m:f.mname,cid:f.cid,cmin:f.cmin,cmax:f.cmax})))'));
   const red=flagi.filter(f=>f.lv==='red'), yel=flagi.filter(f=>f.lv==='yellow');
   let werdykt=null;
-  if(z.tryb==='screening')werdykt=JSON.parse(t.run('(()=>{const w=werdyktScreening();return JSON.stringify({naglowek:w.naglowek,opis:w.opis,cena:w.cena,spr:w.spr,ile:w.cs.length,krytOtw:w.krytOtw.map(c=>c.q)});})()'));
+  /* werdykt tylko przy pełnym zakresie screeningu: przy jednej sekcji liczyłby się z kilku pytań i mylił */
+  if(z.tryb==='screening'&&(!z.zakres||z.zakres==='screening'))werdykt=JSON.parse(t.run('(()=>{const w=werdyktScreening();return JSON.stringify({naglowek:w.naglowek,opis:w.opis,cena:w.cena,spr:w.spr,ile:w.cs.length,krytOtw:w.krytOtw.map(c=>c.q)});})()'));
   const pods=[`${r.n} ${odm(r.n,'odpowiedź','odpowiedzi','odpowiedzi')} i ${r.notes} ${odm(r.notes,'notatka','notatki','notatek')} z ${z.pytania.length} ${odm(z.pytania.length,'zadania','zadań','zadań')}`
     +(bezOdp.length?`, bez wyniku: ${bezOdp.length}`:'')+'.',
     red.length?`Czerwone: ${red.map(f=>f.t).join('; ')}.`:'Bez czerwonych flag w tym zakresie.',
@@ -231,6 +407,7 @@ function zapisz(run,uwagi){
   mk(WYNIKI);
   const wynik={ts:new Date().toISOString(),run,zakres:z.zakres||'',typ:z.typ,tryb:z.tryb,
     klucz:{adres:z.adres||'',ogloszenie:z.ogloszenie||'',dzialka:z.dzialka.id||''},tekst,podsumowanie:pods};
+  if(rcn)wynik.rcn=rcn;
   fs.writeFileSync(path.join(WYNIKI,run+'.md'),tekst);
   fs.writeFileSync(WIDOK,'/* zapisane przez research.js, nie edytuj ręcznie */\nwindow.AUDYT_FOLDER='+JSON.stringify(ROOT)+';\nwindow.AUDYT_WYNIKI='+JSON.stringify(wynik)+';\n');
   console.log(`ZAPISANE: ${WIDOK}\nKopia: ${path.join(WYNIKI,run+'.md')}\n`);
@@ -247,6 +424,8 @@ function zapisz(run,uwagi){
   yel.forEach(f=>console.log('  ▲ '+f.t+' ['+f.m+', '+f.cid+']'+(f.cmin||f.cmax?' '+f.cmin+'–'+f.cmax+' zł':'')));
   if(werdykt){console.log(`\nWERDYKT WSTĘPNY: ${werdykt.naglowek}. ${werdykt.opis}\nCena: ${werdykt.cena}\nSprawdzone ${werdykt.spr} z ${werdykt.ile} punktów screeningu.`);
     if(werdykt.krytOtw.length)console.log('Krytyczne otwarte: '+werdykt.krytOtw.join(' · '));}
+  if(rcn)console.log(`\nCENY TRANSAKCYJNE: ${rcn.porown.n} porównywalnych (${rcn.kryteria}), mediana ${rcn.porown.med||'—'} zł/m²`
+    +(rcn.oferta.m2?`, oferta ${rcn.oferta.m2} zł/m² (${rcn.oferta.proc>0?'+':''}${rcn.oferta.proc}%)`:'')+(rcnUw?'; '+rcnUw:''));
   if(r.komentarz)console.log('\nPodsumowanie researchu: '+r.komentarz);
   console.log('\nStrona audytu wczyta ten plik sama przy następnym otwarciu z dysku (odśwież index.html).');
 }
@@ -263,7 +442,7 @@ function pokaz(run){
   const z=JSON.parse(fs.readFileSync(path.join(dir,'zlecenie.json'),'utf8'));
   const plan=JSON.parse(fs.readFileSync(path.join(dir,'plan.json'),'utf8'));
   console.log(`${run}: ${z.adres||'(bez adresu)'} · ${z.typ} · ${z.tryb} · zakres ${z.zakres||'?'} · ${z.pytania.length} zadań`);
-  plan.forEach(p=>console.log(`  pakiet ${p.nr} ${fs.existsSync(p.odp)?'[odpowiedź jest]':'[czeka]'} ${p.nazwa}: ${p.ids.join(', ')||'ogl'}`));
+  plan.forEach(p=>console.log(`  pakiet ${p.nr} ${fs.existsSync(p.odp)?'[odpowiedź jest]':'[czeka]'} ${p.nazwa}: ${p.json?'dawne ogłoszenia (JSON)':p.ids.join(', ')||'ogl'}`));
 }
 function lista(){
   if(!fs.existsSync(ROBOCZE)){console.log('Brak przebiegów.');return;}
