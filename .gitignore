@@ -11,3 +11,6 @@ szukacz-nieruchomosci/czat/
 
 # Szukacz: lista znalezionych ogłoszeń i profile (prywatne).
 szukacz-nieruchomosci/dane/
+
+# Research w Claude Code: zlecenia, odpowiedzi podagentów i plik wyników dla strony (prywatne).
+dane/

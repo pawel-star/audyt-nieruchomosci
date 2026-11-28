@@ -4,7 +4,7 @@ Ten plik ma pozwolić wejść w projekt bez czytania historii rozmów. Przeczyta
 
 ## Czym to jest
 
-`index.html` to kompletna aplikacja w jednym pliku: HTML, CSS i JavaScript razem, bez zależności poza Leaflet z CDN. Ma działać bez serwera, po otwarciu z dysku, i po wrzuceniu na hosting statyczny. Właściciel to Paweł Ludwiczak, konsultant sprzedaży, który używa jej przy własnym zakupie domu.
+`index.html` to kompletna aplikacja w jednym pliku: HTML, CSS i JavaScript razem, bez zależności poza Leaflet z CDN. Ma działać bez serwera, po otwarciu z dysku, i po wrzuceniu na hosting statyczny. Właściciel to Paweł Ludwiczak, konsultant sprzedaży, który używa jej przy własnym zakupie domu albo mieszkania. Obok leży `research.js`: research w rejestrach przez podagentów Claude Code, zamiast kopiowania promptów do wtyczki Chrome (opis w sekcji „Research audytu w Claude Code”).
 
 ## Zasady edycji — przeczytaj zanim cokolwiek zmienisz
 
@@ -12,7 +12,7 @@ Ten plik ma pozwolić wejść w projekt bez czytania historii rozmów. Przeczyta
 
 **Nigdy nie wycinaj po `h.index(A)` do `h.index(B)`**, jeśli nie masz pewności, że między A i B nie ma niczego więcej. Bezpieczna metoda: `assert` na dokładnym starym fragmencie i `replace`, nigdy wycinanie po zakresie.
 
-**Po każdej zmianie sprawdź składnię:** wyciągnij blok `<script>` do pliku i uruchom `node --check`. Potem uruchom test funkcjonalny — wyeksportuj skrypt, podstaw atrapy `document`, `localStorage`, `window` i wywołaj `viewModule` dla każdej sekcji, `viewStart`, `viewReport`. Ten test wielokrotnie wyłapał realne błędy przed oddaniem pliku. Gotowe skrypty leżą w `test/`: `harness.js` (atrapy DOM i `fresh(ścieżka)`, które zwraca kontekst z `run(kod)`), `funk.js` (wszystkie widoki w kilku stanach), `regresja.js` (import z okna „Wklej wyniki”, z kolumnami „przed” po podaniu poprzedniej wersji jako drugiego argumentu) i `roundtrip.js` (eksport → import dla Notion, .txt, .csv). Zapisany audyt z prawdziwymi danymi podajesz w zmiennej `AUDYT_JSON`; trzymaj go poza repozytorium, bo repozytorium jest publiczne.
+**Po każdej zmianie sprawdź składnię:** wyciągnij blok `<script>` do pliku i uruchom `node --check`. Potem uruchom test funkcjonalny — wyeksportuj skrypt, podstaw atrapy `document`, `localStorage`, `window` i wywołaj `viewModule` dla każdej sekcji, `viewStart`, `viewReport`. Ten test wielokrotnie wyłapał realne błędy przed oddaniem pliku. Gotowe skrypty leżą w `test/`: `harness.js` (atrapy DOM i `fresh(ścieżka, {globals})`, które zwraca kontekst z `run(kod)`; w `globals` podasz np. `AUDYT_WYNIKI`), `funk.js` (wszystkie widoki w kilku stanach, także mieszkanie i wyniki z Code), `regresja.js` (import z okna „Wklej wyniki”, z kolumnami „przed” po podaniu poprzedniej wersji jako drugiego argumentu), `roundtrip.js` (eksport → import dla Notion, .txt, .csv) i `research.js` (cała droga zlecenie → pakiety → odpowiedzi → plik wyników → strona, w katalogu tymczasowym). Zapisany audyt z prawdziwymi danymi podajesz w zmiennej `AUDYT_JSON`; trzymaj go poza repozytorium, bo repozytorium jest publiczne.
 
 **Nie skracaj treści merytorycznej.** Opisy wad, instrukcje i kwoty są wynikiem researchu i weryfikacji. Jeśli coś wygląda na zbyt rozbudowane, zapytaj, zanim usuniesz.
 
@@ -23,18 +23,19 @@ Kolejność w `index.html`:
 1. `<head>` — style CSS, zmienne kolorów w `:root`
 2. `<body>` — nagłówek z przyciskami, pasek zakładek, okno „Wklej wyniki”, kontener `#view`, dolny pasek podsumowania
 3. `<script>` — cała logika w kolejności:
-   - `S` — stan aplikacji, `save()` / `load()` na `localStorage`
+   - `S` — stan aplikacji, `save()` / `load()` na `localStorage`; `S.meta.typ` (dom | mieszkanie), `S.wyn` (ostatnie wyniki z Code)
    - `APP` — nazwa i wersja (podbijaj przy każdej zmianie funkcjonalnej)
-   - `knownFacts()`, `promptFor()`, `promptModule()`, `promptAll()` — generatory promptów dla wtyczki Chrome
+   - `knownFacts()`, `promptFor()`, `promptModule()`, `promptAll()` — generatory promptów dla wtyczki Chrome (droga zapasowa)
+   - `folderAudytu()`, `zadaniaZlecenia()`, `zlecenie()`, `zlecCode()`, `codeUwaga()` — zlecenie dla Claude Code (link `claude://code/new`); `noweWyniki()`, `wynikiPasuja()`, `przyjmijWyniki()`, `wynikiCard()` — wczytanie `dane/wyniki-widok.js`; `ustawTyp()`
    - `zadaniaScreeningu()`, `promptScreening()` — prompt startowy screeningu
    - `togglePaste()`, `importGlobal()` — wspólne okno wklejania wyników
    - `wczytajOdpowiedz()`, `importScreening()` — jedno wklejenie odpowiedzi screeningu (wspólne z oknem „Wklej wyniki”)
    - `kodSpecjalny()`, `parseOgloszenie()`, `odmowaKodu()`, `ZASLEPKA_RE`, `scalZaslepki()`, `importUwagi()`, `naglowekKoncowki()`, `parseNotion()`, `applyAnswer()`, `parseTxt()`, `parseCsv()` — parsery odpowiedzi i komunikat po imporcie
    - `saveFile()`, `loadFile()`, `resetAll()`, `clearModule()` — zapis i czyszczenie
    - `R()`, `Y()`, `G()` — konstruktory flag; `$`, `esc`, `fmt`, `zl`, `dist` — narzędzia
-   - `TRYBY`, `wTrybie()`, `checksTrybu()`, `modulyTrybu()` — zakres pytań w trybie
+   - `TYPY`, `typNier()`, `dlaTypu()`, `nazwaLokalu()`, `allChecksRaw()` — rodzaj nieruchomości (pytania i moduły z polem `typ`); `TRYBY`, `wTrybie()`, `checksTrybu()`, `modulyTrybu()` — zakres pytań w trybie (`wTrybie` zawiera już filtr rodzaju)
    - `flagsAll(core)`, `modFlagLevel()`, `paintBar()` — logika flag i podsumowania
-   - **`const M = [...]`** — moduły i pytania, największy blok
+   - **`const M = [...]`** — moduły i pytania, największy blok; `m10` (Blok) tylko dla mieszkania, `m1` i `m6` tylko dla domu
    - `POIDEF` — definicje obiektów szukanych w OpenStreetMap
    - `LK()`, `linkChips()`, `linkList()`, `MODLINKS`, `toolbar()` — linki zewnętrzne
    - `tabItems()`, `render()`, `viewModule()`, `renderCheck()` — renderowanie
@@ -52,6 +53,7 @@ Kolejność w `index.html`:
 
 ```js
 {id:'b_azbest',            // unikalny kod, używany w eksportach i promptach — NIE ZMIENIAJ
+ typ:'dom',                // opcjonalnie: dom | mieszkanie — pytanie (albo cały moduł) tylko dla tego rodzaju; bez pola dla obu
  src:'wlasne',             // 'raport' = zwykle w płatnym raporcie o terenie, 'wlasne' = musisz sam
  mode:'field',             // semi | man | field | info — steruje etykietą i listą terenową
  q:'Czy na dachu jest eternit?',
@@ -75,20 +77,30 @@ Kody odpowiedzi (`opts[i][0]`) i `id` pytań są **kontraktem** — po nich pars
 ```
 adres / mapa / nr działki  →  S.parcel
         ↓
-prompty (kopiuj)  →  wtyczka Chrome  →  odpowiedź  →  okno „Wklej wyniki”  →  S.a, S.n
+przycisk „Zleć research w Claude Code”  →  claude://code/new?folder=…&q=<zlecenie JSON>  →  research.js start
+        →  podagenci (pakiet-N.md → odpowiedz-N.md)  →  research.js zapisz  →  dane/wyniki-widok.js
+        →  strona przy otwarciu: przyjmijWyniki()  →  S.a, S.n, S.ogl, S.wyn
+   (droga zapasowa) prompty (kopiuj)  →  wtyczka Chrome  →  odpowiedź  →  okno „Wklej wyniki”  →  S.a, S.n
         ↓
 eksport listy terenowej (.txt/.csv/Notion)  →  telefon  →  import  →  S.a, S.n
         ↓
 flagsAll()  →  paintBar() i viewReport()  →  wycena + pismo negocjacyjne
 ```
 
-`importGlobal()` **dopisuje**, nie nadpisuje całości: pytania nieobecne w tekście zostają nietknięte. To celowe.
+`importGlobal()` **dopisuje**, nie nadpisuje całości: pytania nieobecne w tekście zostają nietknięte. To celowe. Tą samą drogą (`wczytajOdpowiedz()`) wchodzą wyniki z Claude Code, więc format bloków jest kontraktem także dla `research.js`.
 
 `parseNotion()` decyduje o kodzie dopiero na końcu bloku, po przeczytaniu notatki (od 3.7). Jeśli notatka jawnie odmawia wyboru (`odmowaKodu()`: „kodu nie wybieram”, „żadnego nie wybieram”, „bez kodu”), wiersz `[x]` z tego bloku nie wchodzi, a kod z wcześniejszej wklejki jest usuwany i wypisany w komunikacie; kod kliknięty ręcznie albo bez znacznika zostaje z ostrzeżeniem. Odmowa jednego konkretnego kodu („Kodu „studnia” nie wybieram”) nie liczy się jako odmowa całości. Pola tekstowe nie przyjmują zaślepek („brak w ogłoszeniu”, „n/d”, „wartość”): `applyAnswer()` odkłada je do `acc.zaslepki`, a `scalZaslepki()` dopisuje je na początek notatki. Nie wracaj do zaznaczania kodu od razu przy wierszu `[x]`: tak w 3.6 powstawały odpowiedzi sprzeczne z notatką, które wyglądały na rozstrzygnięte.
 
 Tekst, który wtyczka dopisuje poza blokami odpowiedzi (zadania niedokończone, pytania do Pawła, podsumowanie sesji), nie trafia do notatek (od 3.8). Blok kończy się na wierszu `kody: …`, na nagłówku końcówki (`naglowekKoncowki()`: „Do dokończenia”, „Zadania niedokończone”, „Pytania na koniec”, samo „Podsumowanie:” w osobnym wierszu) albo na nagłówku `###` bez rozpoznanego kodu. Reszta idzie do `acc.koncowka` → `S.imp` i jest widoczna w komunikacie po imporcie oraz na karcie Start (`dopisekWtyczki()`), do usunięcia przyciskiem. Nagłówek `##` z eksportu Notion (nazwa sekcji) tylko zamyka blok. Nierozpoznany nagłówek `###` musi zamykać blok: w 3.7 zostawiał poprzednie pytanie otwarte i kolejny wiersz `[x]` nadpisywał jego odpowiedź.
 
 Screening ma skróconą drogę: `promptScreening()` → wtyczka → jedno wklejenie → `wczytajOdpowiedz()` → blok `ogl` do `S.ogl` (odczyt ogłoszenia; do `S.meta` tylko w puste pola albo gdy pole też pochodziło z ogłoszenia), odpowiedzi do `S.a`/`S.n`, blok `werdykt` do `S.scr.komentarz` → `werdyktScreening()`.
+
+## Rodzaj nieruchomości: dom albo mieszkanie (od 4.0)
+
+`S.meta.typ`: `dom` (domyślny, także dla audytów sprzed 4.0) albo `mieszkanie`. Wybór na karcie Start (`ustawTyp()`), zapisuje się w JSON. Pytanie albo moduł z polem `typ` należy tylko do tego rodzaju; bez pola do obu. `allChecks()`, `wTrybie()`, `modulyTrybu()`, `flagsAll()`, `fieldChecks()`, `zadaniaScreeningu()` i raport filtrują po rodzaju, a parsery importu patrzą na `allChecksRaw()`, żeby wklejka z pytaniami drugiego rodzaju nie szła do kosza. Odpowiedzi pytań ukrytych po zmianie rodzaju zostają w stanie.
+
+- Dom: wszystko jak dotąd. Mieszkanie: bez Gruntu (`m1`) i Drogi (`m6`), bez planu dla własnej działki (`p_*` poza `p_konserw`), bez legalności budowy, dachu i azbestu (`b_pozwolenie`, `b_samowola`, `b_pokrycie`, `b_dach`, `b_azbest`), bez przyłączy działki (`u_*` poza `u_internet`), bez `s_natura` i `s_drzewa`. Za to sekcja **Blok** (`m10`, pytania `l_*`): prawo do lokalu, grunt pod budynkiem, technologia, poziomy, piętro i winda, opłaty, remonty, zaległości, pomieszczenia przynależne, części wspólne. Kwoty we flagach `l_*` są 0 (zależą od udziału i uchwał, niezweryfikowane), argumenty negocjacyjne są.
+- Etykiety „domu/mieszkania” idą z `nazwaLokalu()` (dane oferty, rozbieżności, fakty w zleceniu, prompt screeningu). Pole powierzchni działki i jej porównanie z ewidencją są tylko dla domu. Karta nasłonecznienia siedzi w `m1`, więc przy mieszkaniu jej nie ma.
 
 ## Tryby
 
@@ -156,8 +168,20 @@ Polszczyzna naturalna, nie kalka z angielskiego. Strona czynna zamiast biernej, 
 1. Kopia pliku przed edycją.
 2. Zmiana.
 3. `node --check` na wyciągniętym skrypcie.
-4. Test funkcjonalny wszystkich widoków: `node test/funk.js`. Po zmianach w parserach i eksportach także `node test/regresja.js index.html <kopia poprzedniej wersji>` i `node test/roundtrip.js`. Nowy przypadek z życia dopisz do `CASES` w `regresja.js`, zanim naprawisz błąd.
+4. Test funkcjonalny wszystkich widoków: `node test/funk.js`. Po zmianach w parserach i eksportach także `node test/regresja.js index.html <kopia poprzedniej wersji>` i `node test/roundtrip.js`. Po zmianach w `research.js`, w zleceniu albo w imporcie wyników: `node test/research.js`. Nowy przypadek z życia dopisz do `CASES` w `regresja.js`, zanim naprawisz błąd.
 5. Podbicie `APP.ver` i wpis w `CHANGELOG.md`.
+
+## Research audytu w Claude Code (`research.js`)
+
+Od 4.0 research w rejestrach robi Claude Code z podagentami, a nie wtyczka Chrome. Przycisk „Zleć research w Claude Code” (karta Start w screeningu i pełnym audycie, karta na górze każdej sekcji) otwiera nową rozmowę w zakładce Code linkiem `claude://code/new?folder=<projekt>&q=…`. Wiadomość zaczyna się od **„Audyt nieruchomości: zrób research.”** i niesie zlecenie w JSON: rodzaj (`typ`), tryb, zakres (`screening`, `braki`, `wszystko` albo id sekcji), adres, link do ogłoszenia, działka ze współrzędnymi, dane oferty, fakty już ustalone, lista id pytań i odpowiedzi już zapisane. Paweł nie chce niczego przeklejać, więc całość robisz sam:
+
+1. Zapisz JSON ze zlecenia do pliku w katalogu roboczym (scratchpad) i uruchom `node research.js start <plik>`. Skrypt zapisuje przebieg w `dane/robocze/<run>/`, dzieli zadania na pakiety po sekcjach (do 5 zadań, małe sekcje sklejone) i pisze `pakiet-N.md` z pełnym poleceniem: kontekst, zasady, lista usług HTTP z adresami podstawionymi pod tę nieruchomość, treść zadań z `task`/`scr` z `index.html` i format odpowiedzi z kodami. W screeningu i bez identyfikatora działki pierwszy pakiet to „Ogłoszenie i działka” (blok `ogl`). Wynik `start` podaje ścieżki i gotowe polecenie dla podagenta.
+2. Dla każdego pakietu uruchom podagenta (general-purpose) z poleceniem z wyniku `start`: przeczytaj `pakiet-N.md`, wykonaj zadania, zapisz odpowiedź do `odpowiedz-N.md` w formacie z pliku. Pakiety bez przeglądarki puszczaj równolegle, te oznaczone „może wymagać przeglądarki” najwyżej dwa naraz, bo wbudowana przeglądarka jest jedna. Podagenci tylko czytają: nic nie zapisują w serwisach, nie logują się, nie wysyłają formularzy. Usługi HTTP (ULDK, KIEG, KIPPZP, GDOŚ, SOPO, Overpass, Nominatim, Otodom) odpowiadały 27.11.2026; powódź (ISOK), ceny transakcyjne (RCN), geoportale powiatowe i Street View wymagają przeglądarki. Gdy podagent czegoś nie skończy, wypisuje to pod „## Do dokończenia” i to trafia do `S.imp` (karta dopisku na Starcie), nie do notatek.
+3. Przy screeningu dopisz sam plik `odpowiedz-werdykt.md` z blokiem ``### Podsumowanie screeningu  `werdykt` `` i notatką (dwa, trzy zdania: co zatrzymuje zakup, cena na tle rynku, o co dopytać sprzedającego), na podstawie odpowiedzi podagentów. Ten blok trafia do `S.scr.komentarz`. Nazwa pliku musi pasować do `odpowiedz-N.md`, więc użyj kolejnego numeru po pakietach.
+4. `node research.js zapisz <run> [--uwagi "czego nie udało się sprawdzić"]`: scala odpowiedzi, przepuszcza je przez parser aplikacji (`wczytajOdpowiedz()` w `test/harness.js`), wypisuje nierozpoznane nagłówki, pytania bez wyniku, flagi i werdykt wstępny, i zapisuje `dane/wyniki-widok.js` (`window.AUDYT_FOLDER`, `window.AUDYT_WYNIKI={ts, zakres, klucz:{adres, ogloszenie, dzialka}, tekst, podsumowanie}`) oraz kopię `dane/wyniki/<run>.md`. Napraw w `odpowiedz-N.md` to, co skrypt wypisał jako nierozpoznane (literówka w kodzie, własny nagłówek), i uruchom `zapisz` jeszcze raz.
+5. Przekaż Pawłowi zwykłymi zdaniami: ile odpowiedzi weszło, czerwone i żółte flagi, krytyczne otwarte, czego nie udało się sprawdzić, i że wystarczy odświeżyć `index.html` otwarty z dysku: strona wczyta wyniki sama (`przyjmijWyniki()` w `load()`, tylko gdy klucz pasuje do audytu i `S.wyn.ts` jest inny). Z hostingu plik wyników się nie wczyta, tam zostaje okno „Wklej wyniki” z treścią `dane/wyniki/<run>.md`.
+
+`dane/` jest w `.gitignore` (repozytorium jest publiczne): nie commituj, nie publikuj jako Artifact. Plik `wyniki-widok.js` trzyma tylko ostatni przebieg; strona pamięta w `S.wyn.ts`, który już wczytała, więc kolejny `zapisz` z nowym zleceniem wchodzi jako dopisanie, a ten sam plik drugi raz nie wejdzie. Kody odpowiedzi, id pytań i format bloków są tym samym kontraktem co przy wtyczce: `research.js` bierze je z `index.html`, niczego nie dubluje. Test całej drogi: `node test/research.js` (katalog tymczasowy, `AUDYT_DANE`). Strona testowa przed wydaniem: `.claude/launch.json` ma konfigurację `audyt` (port 8773, folder projektu); z `http://127.0.0.1:8773/` strona zna folder projektu dzięki `node research.js folder`, które zapisuje sam `window.AUDYT_FOLDER`, gdy pliku wyników jeszcze nie ma.
 
 ## Baza ogłoszeń (`baza-ogloszen/`)
 

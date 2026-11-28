@@ -1,8 +1,8 @@
 # Audyt Nieruchomości
 
-Narzędzie do samodzielnego audytu domu z działką przed zakupem. Jeden plik HTML, działa w przeglądarce, bez serwera i bez konta.
+Narzędzie do samodzielnego audytu domu z działką albo mieszkania w bloku przed zakupem. Jeden plik HTML, działa w przeglądarce, bez serwera i bez konta. Research w rejestrach robi Claude Code z podagentami (`research.js`), jednym kliknięciem ze strony.
 
-**Wersja:** 3.0 · **Stan prawny:** sierpień 2026
+**Wersja:** 4.0 · **Stan prawny:** sierpień 2026
 
 ## Co robi
 
@@ -27,9 +27,10 @@ Prowadzi przez 68 punktów kontrolnych w dziesięciu sekcjach: grunt, księga wi
 1. Otwórz `index.html` w przeglądarce (albo wejdź na wersję online, jeśli włączone GitHub Pages).
 2. Wskaż nieruchomość: adres, klik w mapę albo numer działki.
 3. Wypełnij dane oferty (cena, powierzchnie, rok budowy) — zasilają prompty i wycenę.
-4. Sekcje sprawdzane w rejestrach mają gotowe **prompty dla wtyczki Claude w Chrome**. Kopiujesz, wklejasz do wtyczki, odpowiedź wklejasz z powrotem w oknie „Wklej wyniki".
-5. Przed oględzinami wyeksportuj listę terenową (`.txt`, `.csv` albo dla Notion) i wypełnij na telefonie.
-6. Po powrocie wczytaj wyniki i wygeneruj raport.
+4. Wybierz rodzaj: dom z działką albo mieszkanie w bloku. Mieszkanie dostaje sekcję Blok (prawo do lokalu, wspólnota, remonty, piętro), a traci pytania o grunt, drogę i media działki.
+5. Przycisk **„Zleć research w Claude Code”** otwiera rozmowę w zakładce Code aplikacji Claude ze zleceniem w środku. Podagenci sprawdzają ogłoszenie i rejestry, a wyniki wracają do strony po odświeżeniu (działa z pliku otwartego z dysku, bo tylko wtedy strona wie, gdzie leży projekt). Prompty dla wtyczki Claude w Chrome zostały jako droga zapasowa.
+6. Przed oględzinami wyeksportuj listę terenową (`.txt`, `.csv` albo dla Notion) i wypełnij na telefonie.
+7. Po powrocie wczytaj wyniki i wygeneruj raport.
 
 Dane zapisują się w przeglądarce automatycznie. Przycisk „Zapisz" eksportuje plik JSON — używaj go do przenoszenia audytu między urządzeniami i do porównywania kilku nieruchomości.
 

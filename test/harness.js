@@ -37,6 +37,7 @@ function fresh(htmlPath,opts={}){
     atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64'),
     Math,Date,JSON,Promise,Object,Array,String,Number,Boolean,RegExp,Error,Set,Map,Int16Array,Uint8Array,Float32Array,Float64Array,
   };
+  Object.assign(ctx,opts.globals||{});   // np. AUDYT_WYNIKI z dane/wyniki-widok.js
   ctx.window=ctx; ctx.self=ctx; ctx.globalThis=ctx;
   vm.createContext(ctx);
   vm.runInContext(extract(htmlPath),ctx,{filename:'index.script.js'});

@@ -368,15 +368,16 @@ input.negkw{flex:none;width:112px;text-align:right;font-weight:650;font-size:14p
   <div class="verdict" id="verdict"></div>
 </div>
 
+<script src="dane/wyniki-widok.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 /* ============================================================
-   AUDYT NIERUCHOMOŚCI — asystent zakupu domu z działką
+   AUDYT NIERUCHOMOŚCI — asystent zakupu domu z działką albo mieszkania w bloku
    ============================================================ */
 
 /* ---------- STATE ---------- */
 const S = {
-  meta:{adres:'',otodom:'',cena:'',powDom:'',powDzialka:'',rok:'',opis:''},
+  meta:{adres:'',otodom:'',cena:'',powDom:'',powDzialka:'',rok:'',opis:'',typ:'dom'},  // typ: dom | mieszkanie
   parcel:null,          // {id, woj, powiat, gmina, obreb, nr, area, lat, lon}
   a:{},                 // odpowiedzi: {checkId: value}
   n:{},                 // notatki: {checkId: text}
@@ -389,6 +390,7 @@ const S = {
   kw:{tresc:'',ts:null},// treść księgi wieczystej wklejona ręcznie (przeglądarka ksiąg ma captcha)
   scr:{},               // screening: {komentarz, dopasowanie, uwagi, ts} z odpowiedzi wtyczki
   ogl:{},               // dane oferty odczytane z ogłoszenia: {cena, powDom, powDzialka, rok, adres, ts}
+  wyn:null,             // ostatnie wyniki wczytane z Claude Code: {ts, n, notes, zakres, podsumowanie}
   ts:new Date().toISOString()
 };
 let TAB='start';
@@ -396,7 +398,7 @@ let RAP_WIDOK='';       // 'screening' = podgląd werdyktu wstępnego, gdy audyt
 
 function save(){ try{localStorage.setItem('audyt_v1',JSON.stringify(S))}catch(e){} }
 function load(){ try{const d=localStorage.getItem('audyt_v1');
-  if(d){const o=JSON.parse(d);Object.assign(S,o);if(!('tryb' in o))S.tryb=null;}}catch(e){} migruj(); }
+  if(d){const o=JSON.parse(d);Object.assign(S,o);if(!('tryb' in o))S.tryb=null;}}catch(e){} migruj(); przyjmijWyniki(false); }
 
 /* Starsze audyty nie miały znaczników sprawdzenia. Notatka bez odpowiedzi
    znaczyła wtedy dokładnie to samo, co dziś znacznik: sprawdzone, rejestr
@@ -407,6 +409,9 @@ function migruj(){
   if(!S.kw||typeof S.kw!=='object')S.kw={tresc:'',ts:null};
   if(!S.scr||typeof S.scr!=='object')S.scr={};
   if(!S.ogl||typeof S.ogl!=='object')S.ogl={};
+  if(!S.meta||typeof S.meta!=='object')S.meta={};
+  if(S.meta.typ!=='mieszkanie')S.meta.typ='dom';   // audyty sprzed 4.0 to domy z działką
+  if(S.wyn===undefined)S.wyn=null;
   /* 3.1 nadpisywał dane audytu ogłoszeniem i trzymał poprzednie w S.scr.zmiany.
      Odtwarzam obie wersje: ogłoszenie do S.ogl, wcześniejszy wpis wraca do S.meta. */
   if(Array.isArray(S.scr.zmiany)&&S.meta)S.scr.zmiany.forEach(x=>{S.ogl[x.pole]=x.nowe;S.meta[x.pole]=x.stare;});
@@ -444,7 +449,7 @@ function note(k,v){ S.n[k]=v; if(v&&v.trim())mark(k,'reczne'); save(); paintBar(
 /* ============================================================
    TOŻSAMOŚĆ APLIKACJI
    ============================================================ */
-const APP={name:'Audyt Nieruchomości', ver:'3.10', data:'listopad 2026',
+const APP={name:'Audyt Nieruchomości', ver:'4.0', data:'listopad 2026',
   prawo:'stan prawny: sierpień 2026'};
 
 /* ============================================================
@@ -461,6 +466,7 @@ function knownFacts(c){
     const o=ch.opts.find(x=>x[0]===a[id]); return o?o[1]:a[id];};
   const has=id=>a[id]&&a[id]!=='?';
 
+  F.push('Rodzaj nieruchomości: '+TYPY[typNier()]);
   if(p.id)F.push('Identyfikator działki: '+p.id);
   else if(m.dzialka)F.push('Identyfikator działki (wpisany ręcznie, do sprawdzenia): '+m.dzialka);
   if(p.region)F.push('Obręb: '+p.region);
@@ -479,9 +485,9 @@ function knownFacts(c){
   if(has('kw_forma'))F.push('Forma własności: '+lab('kw_forma'));
   if(has('d_typ'))F.push('Droga dojazdowa: '+lab('d_typ'));
   if(m.rok)F.push('Rok budowy: '+m.rok);
-  if(m.powDom)F.push('Powierzchnia domu: '+m.powDom+' m²');
+  if(m.powDom)F.push('Powierzchnia '+nazwaLokalu()+': '+m.powDom+' m²');
   if(m.cena)F.push('Cena ofertowa: '+fmt(m.cena)+' zł'
-    +(m.powDom?' ('+fmt(m.cena/m.powDom)+' zł/m² pow. domu)':''));
+    +(m.powDom?' ('+fmt(m.cena/m.powDom)+' zł/m² pow. '+nazwaLokalu()+')':''));
   if(m.otodom)F.push('Ogłoszenie: '+m.otodom);
   return F;
 }
@@ -615,17 +621,107 @@ function copyAllPrompt(tylkoBraki, btn){
   copyText(t, btn);
 }
 
+
+/* ============================================================
+   ZLECENIE DLA CLAUDE CODE
+   Jedno kliknięcie zamiast kopiowania promptów do wtyczki: strona otwiera nową rozmowę
+   w zakładce Code (link claude://code/new) ze zleceniem w JSON. Rozmowa uruchamia
+   research.js, puszcza podagentów po rejestrach i zapisuje wyniki w dane/wyniki-widok.js,
+   który ta strona wczytuje przy następnym otwarciu (przyjmijWyniki()). Prompty dla wtyczki
+   zostają jako droga zapasowa. Folder projektu bierze się z pliku wyników, a zanim ten
+   powstanie, ze ścieżki pliku otwartego z dysku; z hostingu folderu nie ma.
+   ============================================================ */
+const folderAudytu=()=>(typeof window!=='undefined'&&window.AUDYT_FOLDER)
+  ||(zDysku()?decodeURIComponent(new URL('.',location.href).pathname).replace(/\/$/,''):'');
+const ZAKRESY={screening:'screening',braki:'co zostało',wszystko:'cały audyt'};
+const zakresNazwa=z=>ZAKRESY[z]||((M.find(m=>m.id===z)||{}).name||z);
+function zadaniaZlecenia(zakres){
+  if(zakres==='screening')return zadaniaScreeningu();
+  const cs=checksTrybu().filter(c=>c.task||(S.tryb==='screening'&&c.scr));
+  if(zakres==='braki')return cs.filter(c=>!sprawdzone(c));
+  if(zakres==='wszystko')return cs;
+  return cs.filter(c=>c.mid===zakres);
+}
+function zlecenie(zakres){
+  const p=S.parcel||{}, m=S.meta;
+  const cs=zadaniaZlecenia(zakres);
+  const odp={}; cs.forEach(c=>{if(S.a[c.id]&&S.a[c.id]!=='?')odp[c.id]=S.a[c.id];});
+  return {app:APP.ver, ts:new Date().toISOString(), typ:typNier(), tryb:S.tryb||'pelny', zakres,
+    adres:m.adres||'', ogloszenie:m.otodom||'',
+    dzialka:{id:p.id||m.dzialka||'', lat:p.lat!=null?p.lat:null, lon:p.lon!=null?p.lon:null,
+      gmina:p.commune||'', powiat:p.county||'', obreb:p.region||'', pow:p.area||null},
+    oferta:{cena:m.cena||'', pow:m.powDom||'', powDzialka:m.powDzialka||'', rok:m.rok||'', rynekM2:m.rynekM2||''},
+    fakty:knownFacts({}), pytania:cs.map(c=>c.id), odpowiedzi:odp};
+}
+function zlecCode(zakres){
+  const z=zlecenie(zakres);
+  if(!z.pytania.length){alert('W tym zakresie nie ma nic do sprawdzenia w rejestrach.');return;}
+  if(!z.adres&&!z.ogloszenie&&!z.dzialka.id&&z.dzialka.lat==null){
+    alert('Wpisz najpierw adres, numer działki albo link do ogłoszenia. Bez tego research nie wie, co sprawdzać.');return;}
+  const q='Audyt nieruchomości: zrób research. Zlecenie w JSON poniżej, reszta jest w CLAUDE.md (sekcja o research.js).\n\n'+JSON.stringify(z);
+  const f=folderAudytu();
+  location.href='claude://code/new?'+(f?'folder='+encodeURIComponent(f)+'&':'')+'q='+encodeURIComponent(q);
+}
+function codeUwaga(){
+  if(zDysku()||(typeof window!=='undefined'&&window.AUDYT_FOLDER))return '';
+  return `<div class="msg info" style="margin:9px 0 0">Ta strona działa z hostingu, więc nie wskaże folderu projektu i nie wczyta wyników z dysku.
+    Research zlecaj z pliku index.html otwartego z dysku, a tu wklejaj odpowiedzi ręcznie.</div>`;
+}
+
+/* ---------- WYNIKI Z CLAUDE CODE (dane/wyniki-widok.js) ----------
+   research.js zapisuje ostatni wynik jako window.AUDYT_WYNIKI: tekst w tym samym formacie,
+   co odpowiedź wtyczki, plus klucz nieruchomości. Przy otwarciu strony wczytuję go raz
+   (S.wyn.ts pamięta, który już wszedł) i tylko wtedy, gdy pasuje do tego audytu. */
+let WYNMSG='';
+const dataPl=ts=>ts?new Date(ts).toLocaleDateString('pl-PL')+' '+new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
+function noweWyniki(){
+  const w=(typeof window!=='undefined')&&window.AUDYT_WYNIKI; if(!w||!w.tekst||!w.ts)return null;
+  if(S.wyn&&S.wyn.ts===w.ts)return null;
+  return w;
+}
+function wynikiPasuja(w){
+  const p=S.parcel||{}, m=S.meta||{}, k=w.klucz||{};
+  const n=s=>String(s||'').trim().toLowerCase();
+  return !!((k.dzialka&&p.id&&n(k.dzialka)===n(p.id))||(k.ogloszenie&&m.otodom&&n(k.ogloszenie)===n(m.otodom))
+    ||(k.adres&&m.adres&&n(k.adres)===n(m.adres)));
+}
+function przyjmijWyniki(wymus){
+  const w=noweWyniki(); if(!w)return false;
+  if(!wymus&&!wynikiPasuja(w))return false;
+  const {A,og}=wczytajOdpowiedz(w.tekst);
+  const uw=importUwagi(A,true);
+  S.wyn={ts:w.ts,n:A.n,notes:A.notes,zakres:w.zakres||'',podsumowanie:w.podsumowanie||''};
+  save();
+  WYNMSG=`<div class="msg ok" style="margin:0 0 9px"><b>Wczytałem wyniki z Claude Code (${esc(dataPl(w.ts))}): ${A.n} ${odm(A.n,'odpowiedź','odpowiedzi','odpowiedzi')}${A.notes?' i '+A.notes+' '+odm(A.notes,'notatkę','notatki','notatek'):''}.</b>
+    ${ogloszenieMsg(og)}${A.skipped?'<br>Pominięto '+A.skipped+' nierozpoznanych wartości.':''}${uw?'<br>'+uw:''}
+    ${w.podsumowanie?'<br>'+esc(w.podsumowanie):''}</div>`;
+  dociagnijDzialke();
+  return true;
+}
+function wynikiCard(){
+  const w=noweWyniki(), ost=S.wyn;
+  if(WYNMSG)return WYNMSG;
+  if(w&&!wynikiPasuja(w))return `<div class="msg info" style="margin:0 0 9px">Na dysku jest plik z wynikami Claude Code dla innej nieruchomości${w.klucz&&w.klucz.adres?' („'+esc(w.klucz.adres)+'”)':''}, z ${esc(dataPl(w.ts))}. Do tego audytu nie pasuje, więc go nie wczytałem.
+    <button class="btn sm sec" style="margin-top:8px" onclick="przyjmijWyniki(true);render()">Wczytaj mimo to</button></div>`;
+  if(ost&&ost.ts)return `<div class="msg info" style="margin:0 0 9px">Ostatnie wyniki z Claude Code wczytane ${esc(dataPl(ost.ts))}: ${ost.n} ${odm(ost.n,'odpowiedź','odpowiedzi','odpowiedzi')}${ost.notes?' i '+ost.notes+' '+odm(ost.notes,'notatka','notatki','notatek'):''}${ost.zakres?' (zakres: '+esc(zakresNazwa(ost.zakres))+')':''}.${ost.podsumowanie?'<br>'+esc(ost.podsumowanie):''}</div>`;
+  return '';
+}
+function ustawTyp(t){
+  if(t===S.meta.typ)return;
+  S.meta.typ=t; save(); render();
+}
+
 /* ---------- PROMPT STARTOWY SCREENINGU ----------
    Jeden prompt na cały tryb: ogłoszenie, działka, potem zadania pytań core.
    Kolejność sekcji: najpierw to, co najczęściej zatrzymuje zakup (plan,
    środowisko, dojazd), na końcu cena. Księga idzie na początek, bo jej punkty
    wtyczka czyta z ogłoszenia z kroku 0. Pytanie z polem scr dostaje to
    zadanie zamiast task, bo w screeningu nie wchodzimy do księgi ani do urzędu. */
-const SCR_KOLEJNOSC=['m2','m1','m3','m7','m6','m5','m8','m9'];
+const SCR_KOLEJNOSC=['m2','m10','m1','m3','m7','m6','m5','m8','m9'];
 function zadaniaScreeningu(){
   const ord=SCR_KOLEJNOSC.map(id=>M.find(m=>m.id===id)).filter(Boolean);
   M.forEach(m=>{if(ord.indexOf(m)<0)ord.push(m);});
-  return ord.flatMap(m=>m.checks.filter(c=>c.core&&(c.scr||c.task)).map(c=>({...c,mid:m.id,mname:m.name})));
+  return ord.filter(dlaTypu).flatMap(m=>m.checks.filter(c=>dlaTypu(c)&&c.core&&(c.scr||c.task)).map(c=>({...c,mid:m.id,mname:m.name})));
 }
 function promptScreening(){
   const cs=zadaniaScreeningu();
@@ -656,7 +752,7 @@ Nie zgaduj: jeśli danych nie ma albo pole jest puste, napisz to wprost.
 ──────────── KROK 0: OGŁOSZENIE ────────────
 ${m.otodom?'Otwórz ogłoszenie: '+m.otodom+'\nPrzeczytaj cały opis, parametry i podpisy zdjęć.'
 :'Linku do ogłoszenia nie ma. Pomiń ten krok i pracuj na danych podanych wyżej.'}
-Wypisz z niego cenę, powierzchnię użytkową domu, powierzchnię działki, rok budowy, adres albo lokalizację,
+Wypisz z niego cenę, powierzchnię użytkową ${nazwaLokalu()}, ${typNier()==='mieszkanie'?'piętro, opłaty miesięczne':'powierzchnię działki'}, rok budowy, adres albo lokalizację,
 a jeśli są podane, także numer działki i numer księgi wieczystej. Zapamiętaj opis, bo kolejne zadania się do niego odwołują.
 
 ──────────── KROK 1: DZIAŁKA ────────────
@@ -676,7 +772,7 @@ Zwróć dokładnie takie bloki, nic poza nimi. Najpierw dane z ogłoszenia i dzi
 
 ### Dane z ogłoszenia  \`ogl\`
 - cena: kwota w złotych, same cyfry
-- pow_dom: powierzchnia użytkowa domu w m²
+- pow_dom: powierzchnia użytkowa ${nazwaLokalu()} w m²
 - pow_dzialka: powierzchnia działki w m²
 - rok: rok budowy
 - adres: adres albo lokalizacja z ogłoszenia
@@ -710,15 +806,22 @@ Gdzie KOD to jedna z wartości wypisanych pod pytaniem. Kod wybieraj po opisie z
 function modPromptCard(mid){
   const n=nTask(mid); if(!n)return '';
   const m=M.find(x=>x.id===mid);
-  const ids=m.checks.filter(c=>c.task&&wTrybie(c)).map(c=>c.q).slice(0,4);
+  const cs=m.checks.filter(c=>c.task&&wTrybie(c));
+  const ids=cs.map(c=>c.q).slice(0,4);
   return `<div class="card pcard">
-    <h3 style="margin-top:0">Zlecenie dla wtyczki Claude w Chrome</h3>
+    <h3 style="margin-top:0">Research tej sekcji</h3>
     <p class="lead" style="margin-bottom:9px">${n} ${n===1?'pytanie z tej sekcji da się sprawdzić':'pytania z tej sekcji dają się sprawdzić'}
-      w rejestrach online: ${esc(ids.join(' · '))}${m.checks.filter(c=>c.task&&wTrybie(c)).length>4?' i inne':''}.</p>
-    <button class="btn wide sec" onclick="copyModulePrompt('${mid}', this)">Kopiuj prompty tej sekcji (${n})</button>
-    <label class="f" style="margin-top:12px"><span>Wklej tutaj odpowiedź wtyczki</span>
-      <textarea id="modText_${mid}" style="min-height:88px" placeholder="Wklej blok, który zwróciła wtyczka. Rozpoznam odpowiedzi i notatki dla tej sekcji."></textarea></label>
-    <button class="btn wide" onclick="importModuleAnswers('${mid}')">Wczytaj odpowiedzi</button>
+      w rejestrach online: ${esc(ids.join(' · '))}${cs.length>4?' i inne':''}. Jedno kliknięcie otwiera rozmowę w Claude Code
+      ze zleceniem tej sekcji, wyniki wracają po odświeżeniu strony.</p>
+    <button class="btn wide" onclick="zlecCode('${mid}')">Zleć w Claude Code (${n})</button>
+    ${codeUwaga()}
+    <details class="hlp" style="margin-top:6px"><summary>Wolisz wtyczkę Claude w Chrome? Kopiuj prompty i wklej odpowiedź</summary>
+      <div class="help">
+        <button class="btn wide sec" onclick="copyModulePrompt('${mid}', this)">Kopiuj prompty tej sekcji (${n})</button>
+        <label class="f" style="margin-top:12px"><span>Wklej tutaj odpowiedź wtyczki</span>
+          <textarea id="modText_${mid}" style="min-height:88px" placeholder="Wklej blok, który zwróciła wtyczka. Rozpoznam odpowiedzi i notatki dla tej sekcji."></textarea></label>
+        <button class="btn wide" onclick="importModuleAnswers('${mid}')">Wczytaj odpowiedzi</button>
+      </div></details>
   </div>`;
 }
 /* ============================================================
@@ -864,7 +967,8 @@ function ogloszenieMsg(og){
    ustaleniem: pomyłka przy wpisie, inna oferta albo parametry podkręcone
    w ogłoszeniu, np. mniejsze mieszkanie opisane jako większe. Powierzchnię
    działki porównuję też z ewidencją (ULDK). Obliczenia idą z danych audytu. */
-const ROZB_POLA=[['cena','Cena','zł'],['powDom','Powierzchnia domu','m²'],['powDzialka','Powierzchnia działki','m²'],['rok','Rok budowy','']];
+const rozbPola=()=>[['cena','Cena','zł'],['powDom','Powierzchnia '+nazwaLokalu(),'m²'],['powDzialka','Powierzchnia działki','m²'],['rok','Rok budowy','']]
+  .filter(x=>x[0]!=='powDzialka'||typNier()==='dom');
 const jestW=v=>v!=null&&String(v).trim()!=='';
 function rozne(a,b,pole){
   if(pole==='rok')return +a!==+b;
@@ -872,7 +976,7 @@ function rozne(a,b,pole){
 }
 function rozbieznosci(){
   const o=S.ogl||{}, m=S.meta||{}, p=S.parcel||{}, w=[];
-  ROZB_POLA.forEach(([pole,etyk,jedn])=>{
+  rozbPola().forEach(([pole,etyk,jedn])=>{
     const vo=o[pole], va=m[pole], ewid=(pole==='powDzialka'&&p.area)?Math.round(p.area):null;
     const zEwid=v=>ewid&&jestW(v)&&Math.abs(+v-ewid)/ewid>0.1;
     if((jestW(vo)&&jestW(va)&&rozne(vo,va,pole))||zEwid(va)||zEwid(vo))
@@ -881,7 +985,7 @@ function rozbieznosci(){
   /* cena za m² z każdego źródła: najszybciej widać, która wersja trzyma się rynku */
   if(w.some(x=>x.pole==='cena'||x.pole==='powDom')){
     const zm2=(c,pw)=>(+c&&+pw)?Math.round(c/pw):null;
-    w.push({pole:'m2',etyk:'Cena za m² domu',jedn:'zł/m²',ogl:zm2(o.cena,o.powDom),audyt:zm2(m.cena,m.powDom),ewid:null});
+    w.push({pole:'m2',etyk:'Cena za m² '+nazwaLokalu(),jedn:'zł/m²',ogl:zm2(o.cena,o.powDom),audyt:zm2(m.cena,m.powDom),ewid:null});
   }
   if(jestW(o.adres)&&jestW(m.adres)&&!adresZgodny(m.adres,o.adres))
     w.push({pole:'adres',etyk:'Adres',jedn:'',ogl:o.adres,audyt:m.adres,ewid:null});
@@ -905,7 +1009,7 @@ function tabelaRozb(r){
 function wOgl(pole){
   const o=S.ogl&&S.ogl[pole], m=S.meta&&S.meta[pole];
   if(!jestW(o)||!jestW(m)||!rozne(o,m,pole))return '';
-  const j=(ROZB_POLA.find(x=>x[0]===pole)||[])[2]||'';
+  const j=(rozbPola().find(x=>x[0]===pole)||[])[2]||'';
   return `<small style="display:block;margin-top:4px;color:#fca5a5">W ogłoszeniu: ${esc(fmt(+o)+(j?' '+j:''))}</small>`;
 }
 const ROZB_OPIS='Obie wersje zostają w audycie. Rozjazd może oznaczać pomyłkę przy wpisie, inną ofertę albo parametry podkręcone '
@@ -971,14 +1075,14 @@ function kodPoTresci(linia){
   if(!/^\s*(?:#{1,6}\s|\*\*)/.test(linia))return null;
   const l=_norm(linia.replace(/^\s*#{1,6}\s*/,'').replace(/\*\*/g,''));
   if(l.length<12)return null;
-  const cs=allChecks().filter(c=>c.q);
+  const cs=allChecksRaw().filter(c=>c.q);
   let hit=cs.find(c=>_norm(c.q)===l);
   if(!hit)hit=cs.filter(c=>_norm(c.q).length>=12&&l.indexOf(_norm(c.q))>=0)
     .sort((a,b)=>_norm(b.q).length-_norm(a.q).length)[0];
   return hit?hit.id:null;
 }
 function znajdzKod(linia){
-  const ids=allChecks().map(c=>c.id);
+  const ids=allChecksRaw().map(c=>c.id);
   /* najpierw jawne oznaczenia: `kod`, 'kod', „kod", (kod), [kod] */
   const jawne=linia.match(/[`'‘’"„”\[(]\s*([a-z][a-z_0-9]{2,})\s*[`'‘’"„”\])]/i);
   if(jawne&&ids.indexOf(jawne[1])>=0)return jawne[1];
@@ -1160,7 +1264,7 @@ function parseNotion(t){
   const zakonczBlok=()=>{
     zamknijNotatke();
     if(cur){
-      const c=allChecks().find(x=>x.id===cur);
+      const c=allChecksRaw().find(x=>x.id===cur);
       if(odmowaKodu(nota)){
         if(odp)(acc.odmowy=acc.odmowy||[]).push({id:cur,kod:odp.kandydat!=null?odp.kandydat:odp.wolna});
         if(c&&c.opts&&aPrzed!=null&&aPrzed!==''&&aPrzed!=='?'){
@@ -1267,7 +1371,7 @@ function importField(e){
   r.readAsText(f,'utf-8');
 }
 function applyAnswer(id,val,acc){
-  const c=allChecks().find(x=>x.id===id); if(!c)return false;
+  const c=allChecksRaw().find(x=>x.id===id); if(!c)return false;
   val=String(val).trim(); if(!val)return false;
   if(c.opts){
     let hit=c.opts.find(o=>o[0].toLowerCase()===val.toLowerCase());
@@ -1410,7 +1514,17 @@ const odm=(n,a,b,c)=>n===1?a:((n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?b:c);
 function dist(a,b,c,d){const R=6371000,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t,
   h=Math.sin(x/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(y/2)**2;
   return 2*R*Math.asin(Math.sqrt(h));}
-const allChecks=()=>M.flatMap(m=>m.checks.map(c=>({...c,mid:m.id})));
+/* ---------- RODZAJ NIERUCHOMOŚCI ----------
+   dom = dom z działką, mieszkanie = lokal w budynku wielorodzinnym. Pytanie albo cały moduł
+   z polem typ należy tylko do tego rodzaju, bez pola do obu. Odpowiedzi pytań ukrytych po zmianie
+   rodzaju zostają w stanie, tak jak przy trybach. Parsery importu patrzą na allChecksRaw(), żeby
+   wklejka z pytaniami drugiego rodzaju nie szła do kosza. */
+const TYPY={dom:'Dom z działką',mieszkanie:'Mieszkanie w bloku'};
+const typNier=()=>(S.meta&&S.meta.typ==='mieszkanie')?'mieszkanie':'dom';
+const dlaTypu=x=>!x.typ||x.typ===typNier();
+const nazwaLokalu=()=>typNier()==='mieszkanie'?'mieszkania':'domu';
+const allChecksRaw=()=>M.flatMap(m=>m.checks.map(c=>({...c,mid:m.id})));
+const allChecks=()=>M.filter(dlaTypu).flatMap(m=>m.checks.filter(dlaTypu).map(c=>({...c,mid:m.id})));
 function nTask(mid){const m=M.find(x=>x.id===mid);return m?m.checks.filter(c=>c.task&&wTrybie(c)).length:0;}
 
 /* ---------- TRYBY ----------
@@ -1418,9 +1532,9 @@ function nTask(mid){const m=M.find(x=>x.id===mid);return m?m.checks.filter(c=>c.
    ukrytych zostają w stanie, nie są tylko pokazywane ani liczone. Dzięki temu
    poszerzenie ze screeningu do pełnego audytu niczego nie gubi. */
 const TRYBY={screening:'Szybki screening',pelny:'Pełny audyt'};
-const wTrybie=c=>S.tryb!=='screening'||!!c.core;
+const wTrybie=c=>dlaTypu(c)&&(S.tryb!=='screening'||!!c.core);
 const checksTrybu=()=>allChecks().filter(wTrybie);
-const modulyTrybu=()=>M.filter(m=>m.checks.some(wTrybie));
+const modulyTrybu=()=>M.filter(m=>dlaTypu(m)&&m.checks.some(wTrybie));
 
 /* ---------- FLAGI ---------- */
 function flagsAll(core){
@@ -1428,8 +1542,8 @@ function flagsAll(core){
      za trybem audytu, więc w screeningu nie świecą flagi z pytań ukrytych. */
   if(core===undefined)core=S.tryb==='screening';
   const out=[];
-  M.forEach(m=>m.checks.forEach(c=>{
-    if(!c.flag||(core&&!c.core))return;
+  M.filter(dlaTypu).forEach(m=>m.checks.forEach(c=>{
+    if(!c.flag||(core&&!c.core)||!dlaTypu(c))return;
     const v=S.a[c.id]; if(v==null||v===''||v==='?')return;
     const f=c.flag(v); if(f)out.push({...f,mid:m.id,mname:m.name,cid:c.id,q:c.q});
   }));
@@ -1465,7 +1579,7 @@ function paintBar(){
   else if(S.tryb==='screening'){
     /* ten sam werdykt i ta sama liczba otwartych krytycznych co na karcie werdyktu */
     const w=werdyktScreening(), ko=w.krytOtw.length;
-    if(spr<3) v='<b>Screening.</b> Sprawdzono '+spr+' z '+tot+' punktów. Skopiuj prompt startowy na ekranie Start.';
+    if(spr<3) v='<b>Screening.</b> Sprawdzono '+spr+' z '+tot+' punktów. Zleć research na ekranie Start.';
     else v='<b>'+esc(w.naglowek)+'.</b> Sprawdzono '+spr+'/'+tot+(ko?', '+ko+' '+odm(ko,'krytyczny otwarty','krytyczne otwarte','krytycznych otwartych'):'')+'.';
   }
   else if(spr<5) v='Sprawdzono '+spr+' z '+tot+' punktów. Wypełniaj kolejne sekcje.';
@@ -1483,7 +1597,7 @@ function paintBar(){
 const M = [
 
 /* ---------------- M1 GRUNT ---------------- */
-{id:'m1', name:'Grunt', icon:'1', title:'Grunt i ukształtowanie terenu',
+{id:'m1', typ:'dom', name:'Grunt', icon:'1', title:'Grunt i ukształtowanie terenu',
  lead:'Co jest pod spodem i jak zaklasyfikowany. Tu wychodzą koszty, których nie widać na oględzinach.',
  checks:[
 
@@ -1851,12 +1965,181 @@ Ogłoszenie pośrednika bez takich wzmianek to brak danych, a nie kod zgadza: zo
    o uregulowaniu podatku. Bez niego notariusz nie sporządzi aktu.`}
 ]},
 
+/* ---------------- M10 BLOK (tylko mieszkanie) ----------------
+   Pytania, których dom z działką nie ma: prawo do lokalu, grunt pod budynkiem, technologia,
+   piętro i winda, opłaty, remonty i długi wspólnoty, pomieszczenia przynależne, części wspólne.
+   Kwoty we flagach zostały na 0, bo koszt zależy od udziału lokalu i od uchwał wspólnoty,
+   więc nie da się go podać w widełkach bez dokumentów. Argumenty negocjacyjne są. */
+{id:'m10', typ:'mieszkanie', name:'Blok', icon:'11', title:'Budynek wielorodzinny: prawo do lokalu, wspólnota i koszty',
+ lead:'Przy mieszkaniu kupujesz nie tylko lokal, ale też udział w budynku i w jego problemach. Forma prawa do lokalu, kondycja wspólnoty albo spółdzielni i planowane remonty decydują o kosztach na lata.',
+ checks:[
+
+ {id:'l_prawo', core:true, src:'wlasne', mode:'man', q:'Jakie prawo do lokalu jest przedmiotem sprzedaży?',
+  scr:`Z ogłoszenia ustal formę prawa do lokalu. Szukaj w parametrach i opisie: „własność”, „odrębna własność”, „spółdzielcze własnościowe”, „z KW”, „bez KW”, „lokatorskie”, „TBS”, „udział”.
+Kod wybierz tylko wtedy, gdy ogłoszenie mówi to wprost. Samo „mieszkanie na sprzedaż” nie przesądza formy: wtedy zostaw notatkę „ogłoszenie nie podaje” i nie wybieraj kodu.`,
+  task:`Ustal formę prawa do lokalu.
+1. Ogłoszenie: parametr „forma własności” i opis.
+2. Jeśli znany jest numer księgi, dział I-O księgi lokalu rozstrzyga: „lokal stanowiący odrębną nieruchomość” to odrębna własność, „spółdzielcze własnościowe prawo do lokalu” to prawo spółdzielcze. Księgi nie odczytasz automatem (captcha), więc jeśli treści działu I-O nie ma w audycie, napisz w notatce, że to pytanie do sprzedającego, i nie wybieraj kodu.`,
+  why:'Odrębna własność i spółdzielcze własnościowe prawo wyglądają w ogłoszeniu tak samo, a różnią się tym, co kupujesz, jak finansuje to bank i kto decyduje o budynku.',
+  type:'select', opts:[['wlasnosc','Odrębna własność lokalu z udziałem w nieruchomości wspólnej'],['sp_kw','Spółdzielcze własnościowe prawo do lokalu z księgą wieczystą'],
+    ['sp_bez','Spółdzielcze własnościowe prawo bez księgi wieczystej'],['inne','Lokatorskie, TBS, najem albo udział w lokalu'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='wlasnosc')return G('Odrębna własność lokalu','Najprostsza forma: lokal ma własną księgę, a razem z nim kupujesz udział w gruncie i w częściach wspólnych. Przeczytaj też księgę nieruchomości wspólnej, do której odsyła dział I-O.');
+    if(v==='sp_kw')return Y('Spółdzielcze własnościowe prawo do lokalu','To prawo do lokalu, nie własność nieruchomości: właścicielem budynku i zwykle gruntu zostaje spółdzielnia, a ty masz prawo zbywalne i dziedziczne. Banki je finansują, ale sprawdź warunki w swoim banku. Zapytaj spółdzielnię, czy ma uregulowany tytuł do gruntu pod budynkiem, bo bez niego nie przekształcisz prawa w odrębną własność. Do aktu potrzebne jest zaświadczenie ze spółdzielni o przysługującym prawie i o braku zaległości.',0,0,'Przedmiotem sprzedaży jest spółdzielcze własnościowe prawo do lokalu, nie odrębna własność; kupujący nie ma udziału w gruncie i w sprawach budynku zależy od spółdzielni.');
+    if(v==='sp_bez')return R('Spółdzielcze własnościowe prawo bez księgi wieczystej','Bez księgi bank zwykle nie ustanowi hipoteki, więc zakup na kredyt może się nie udać albo będzie wymagał założenia księgi przed umową. Księgę dla tego prawa założysz tylko wtedy, gdy spółdzielnia ma uregulowany tytuł do gruntu; gdy nie ma, księgi nie założysz i prawa nie przekształcisz we własność. Zapytaj spółdzielnię o stan gruntu i swój bank o warunki, zanim wpłacisz zaliczkę. Koszty i czas założenia księgi nie są tu zweryfikowane.',0,0,'Prawo do lokalu bez księgi wieczystej: kupujący ryzykuje brak finansowania bankowego, a założenie księgi i uregulowanie stanu prawnego leży po stronie sprzedającego.');
+    if(v==='inne')return R('Lokatorskie prawo, TBS, najem albo udział w lokalu','Spółdzielczego lokatorskiego prawa ani lokalu w TBS nie kupisz na własność: zbywalny bywa najwyżej wkład albo partycypacja. Sprzedaż udziału w lokalu daje ułamek, nie konkretne pokoje. Ustal, co dokładnie jest przedmiotem umowy, zanim pójdziesz dalej.',0,0,null);
+    return null;},
+  help:`<b>Gdzie to zobaczysz:</b> w <b>dziale I-O</b> księgi lokalu, w rubryce „rodzaj nieruchomości” albo „rodzaj prawa”.
+   Odrębna własność ma też wpisany udział w nieruchomości wspólnej i numer księgi gruntu.
+   <br><br><b>Spółdzielcze własnościowe prawo</b> może mieć księgę, ale nie musi. Bez księgi zapytaj spółdzielnię, czy ma
+   uregulowany tytuł do gruntu, bo od tego zależy, czy księgę da się założyć. Poproś o zaświadczenie o przysługującym prawie.
+   <br><br><b>O co zapytać sprzedającego:</b> numer księgi lokalu i księgi gruntu, czy był wniosek o przekształcenie w odrębną własność,
+   czy spółdzielnia wydaje zaświadczenie od ręki.`},
+
+ {id:'l_grunt', src:'wlasne', mode:'man', q:'Jaki jest stan prawny gruntu pod budynkiem?',
+  why:'Lokal stoi na cudzym gruncie częściej, niż się wydaje. Użytkowanie wieczyste i roszczenia do gruntu wracają w opłatach albo w braku kredytu.',
+  type:'select', opts:[['wlasnosc','Udział we własności gruntu'],['przeksztalcone','Użytkowanie wieczyste przekształcone we własność'],
+    ['wieczyste','Użytkowanie wieczyste nieprzekształcone'],['nieuregulowany','Nieuregulowany: roszczenia albo brak tytułu spółdzielni'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='wlasnosc')return G('Udział we własności gruntu','Grunt jest twój w ułamku razem z lokalem. Sytuacja uporządkowana.');
+    if(v==='przeksztalcone')return G('Grunt przekształcony we własność','Sprawdź w dziale III księgi gruntu albo w zaświadczeniu o przekształceniu, czy opłata przekształceniowa jest spłacona, czy wnosi się ją w ratach rocznych. Niespłacone raty obciążają nabywcę, więc policz je w cenie.');
+    if(v==='wieczyste')return Y('Użytkowanie wieczyste gruntu','Grunty zabudowane na cele mieszkaniowe przekształciły się z mocy ustawy 1 stycznia 2019, więc nieprzekształcone użytkowanie wieczyste pod blokiem to sygnał nietypowej sytuacji: grunt o innym przeznaczeniu, garaż albo nieuregulowany stan. Ustal, dlaczego nie doszło do przekształcenia, jaka jest opłata roczna i termin wygaśnięcia.',0,0,'Grunt pod budynkiem w użytkowaniu wieczystym, z opłatą roczną i terminem wygaśnięcia; stan do wyjaśnienia przed umową.');
+    if(v==='nieuregulowany')return R('Nieuregulowany stan gruntu pod budynkiem','Przy spółdzielni bez tytułu do gruntu nie założysz księgi dla prawa do lokalu i nie przekształcisz go we własność. Przy roszczeniach do gruntu cała nieruchomość jest w sporze, a bank może odmówić finansowania. To wada, której nie naprawisz pieniędzmi po swojej stronie.',0,0,'Nieuregulowany stan prawny gruntu pod budynkiem ogranicza zbywalność lokalu i jego finansowanie kredytem.');
+    return null;},
+  help:`<b>Gdzie szukać:</b> dział I-O księgi lokalu wskazuje księgę gruntu. W księdze gruntu dział II mówi, kto jest właścicielem
+   (gmina albo Skarb Państwa jako właściciel i wspólnota jako użytkownik wieczysty oznacza użytkowanie wieczyste), a dział III
+   pokazuje roszczenie o opłatę przekształceniową i inne roszczenia.
+   <br><br><b>W spółdzielni:</b> zapytaj o zaświadczenie o stanie prawnym gruntu. Spółdzielnie w dużych miastach miewają budynki
+   na gruntach bez uregulowanego tytułu i wtedy prawo do lokalu nie dostanie księgi.
+   <br><br><b>Opłata przekształceniowa:</b> gmina wydaje zaświadczenie o przekształceniu z wysokością opłaty i liczbą rat.
+   Zapytaj sprzedającego, czy wniósł opłatę jednorazowo z bonifikatą, czy płaci raty. Wysokości bonifikat różnią się między gminami.`},
+
+ {id:'l_technologia', core:true, src:'wlasne', mode:'man', q:'W jakiej technologii zbudowano budynek?',
+  scr:`Z ogłoszenia ustal technologię budynku: parametr „materiał budynku” albo „rodzaj zabudowy”, rok budowy, opis („wielka płyta”, „cegła”, „blok z lat 70.”, „nowe budownictwo”).
+Kod wybierz, gdy ogłoszenie podaje materiał wprost albo gdy rok budowy i opis nie zostawiają wątpliwości (np. „wielka płyta, 1978”). Sam rok budowy nie wystarczy: wtedy zostaw notatkę.`,
+  task:`Ustal technologię budynku.
+1. Ogłoszenie: parametr „materiał budynku”, rok budowy, opis i zdjęcia elewacji (regularne spoiny między płytami i powtarzalne loggie to wielka płyta).
+2. Jeśli ogłoszenie podaje adres, obejrzyj elewację w Street View albo na zdjęciach lotniczych.
+3. Kod wybierz tylko wtedy, gdy materiał jest podany wprost albo widoczny bez wątpliwości. W notatce napisz, co widać i z którego roku jest budynek.`,
+  why:'Technologia określa, co da się przerobić w lokalu, jak budynek trzyma ciepło i jakie remonty części wspólnych czekają wspólnotę.',
+  type:'select', opts:[['plyta','Wielka płyta'],['tradycyjna','Cegła, pustak, bloczki'],['rama','Rama H, szkielet, inne prefabrykaty'],['nowe','Nowe budownictwo, po 2000 roku'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='plyta')return Y('Wielka płyta','Budynki z wielkiej płyty są trwałe, ale ich stan zależy od złączy, docieplenia i od tego, czy wspólnota robi przeglądy. Poproś o protokół przeglądu pięcioletniego, datę docieplenia i zapytaj, czy w elewacji albo w loggiach nie ma płyt azbestowo-cementowych, bo ich usunięcie to koszt wspólnoty rozłożony na lokale. Układ ścian nośnych prawie wyklucza przeróbki w lokalu.',0,0,'Budynek z wielkiej płyty: ograniczone możliwości przeróbek, a stan złączy i ewentualny azbest w elewacji to koszty, które wrócą w zaliczkach na fundusz remontowy.');
+    if(v==='rama')return Y('Prefabrykaty inne niż wielka płyta','Rama H i podobne systemy mają własne słabości: mostki termiczne, słaba akustyka, nietypowe układy ścian. Poproś o protokoły przeglądów i zapytaj o docieplenie.',0,0,null);
+    if(v==='tradycyjna')return G('Budownictwo tradycyjne','Cegła i pustak dają swobodę przeróbek i dobrą akustykę. Zapytaj o stan stropów, jeśli budynek jest przedwojenny (stropy drewniane).');
+    if(v==='nowe')return G('Nowe budownictwo','Zapytaj o rękojmię dewelopera na części wspólne (pięć lat od odbioru) i o protokoły usterek. Nowy budynek nie znaczy bezproblemowy: zalane garaże i pękające elewacje zdarzają się częściej niż w starych blokach.');
+    return null;},
+  help:`<b>Po czym poznać wielką płytę:</b> regularne, poziome i pionowe spoiny na elewacji (jeśli nie jest docieplona), powtarzalne loggie,
+   wysokość 5 albo 11 kondygnacji, lata budowy 1960–1990. Po dociepleniu spoin nie widać; zapytaj zarządcę.
+   <br><br><b>Dokumenty, o które warto poprosić:</b> protokół ostatniego przeglądu pięcioletniego budynku, informacja o dociepleniu
+   (rok, grubość) i o tym, czy badano złącza płyt. W starszych blokach pytaj o azbest w elewacji (płyty acekolowe) i w loggiach.
+   <br><br><b>Co wielka płyta oznacza w lokalu:</b> ściany nośne są prawie wszędzie, więc otwartej kuchni czy połączenia pokoi
+   zwykle nie zrobisz. Sprawdź w pytaniu o ściany nośne w sekcji Wnętrze.`},
+
+ {id:'l_poziomy', core:true, src:'wlasne', mode:'field', q:'Czy lokal jest jednopoziomowy?',
+  scr:`Z ogłoszenia ustal, czy lokal ma więcej niż jeden poziom. Szukaj: „dwupoziomowe”, „antresola”, „schody wewnątrz”, „poddasze”, dwa rzuty w zdjęciach.
+Kod wybierz tylko wtedy, gdy ogłoszenie mówi to wprost albo rzut lokalu to pokazuje. Brak wzmianki nie znaczy, że lokal jest jednopoziomowy: wtedy zostaw notatkę.`,
+  why:'Schody wewnątrz lokalu zabierają metry z każdej kondygnacji i codziennie przeszkadzają, a przy odsprzedaży zawężają grupę kupujących.',
+  type:'select', opts:[['jeden','Jednopoziomowy'],['antresola','Jednopoziomowy z antresolą'],['dwa','Dwupoziomowy, ze schodami wewnątrz'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='dwa')return Y('Mieszkanie dwupoziomowe','Schody wewnątrz lokalu zabierają kilka metrów z każdej kondygnacji, utrudniają codzienne życie z małymi dziećmi i osobom starszym, a przy odsprzedaży zawężają grupę kupujących. Metraż w ogłoszeniu bywa liczony razem z powierzchnią pod skosami: sprawdź powierzchnię użytkową w dziale I-O księgi.',0,0,'Lokal dwupoziomowy ze schodami wewnątrz: część metrażu przypada na komunikację i skosy, co obniża wartość użytkową wobec ceny za metr.');
+    if(v==='antresola')return Y('Antresola','Sprawdź, czy antresola jest ujęta w powierzchni z księgi i czy ma wysokość, przy której da się z niej normalnie korzystać. Antresola bez pozwolenia bywa samowolą w lokalu.',0,0,null);
+    if(v==='jeden')return G('Lokal jednopoziomowy','Bez schodów w środku. Najłatwiejszy w codziennym użyciu i w odsprzedaży.');
+    return null;},
+  help:`<b>Na rzucie z ogłoszenia:</b> dwa rzuty albo schody na rzucie oznaczają dwa poziomy. Przy skosach poproś o powierzchnię użytkową
+   liczoną według normy, bo ogłoszenia podają często powierzchnię podłogi.
+   <br><br><b>Na miejscu:</b> wejdź po schodach z ręką pełną zakupów. Policz, ile metrów zajmują schody i podesty na obu poziomach.`},
+
+ {id:'l_pietro', core:true, src:'wlasne', mode:'field', q:'Na którym piętrze jest lokal i czy jest winda?',
+  scr:`Z ogłoszenia przepisz piętro, liczbę pięter w budynku i czy jest winda. Kod wybierz według tego: parter; piętro w budynku z windą; piętro w budynku bez windy; ostatnie piętro bezpośrednio pod dachem (gdy piętro lokalu jest równe liczbie pięter budynku).
+Jeśli ogłoszenie nie mówi o windzie, nie zgaduj: zostaw notatkę z piętrem i napisz, że winda nieustalona.`,
+  why:'Piętro bez windy i ostatnie piętro pod dachem to codzienna wygoda i konkretne ryzyka, a przy odsprzedaży argument kupujących.',
+  type:'select', opts:[['parter','Parter'],['winda','Piętro, budynek z windą'],['bez_windy','Piętro, budynek bez windy'],['ostatnie','Ostatnie piętro, bezpośrednio pod dachem'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='bez_windy')return Y('Piętro bez windy','Codzienne wnoszenie zakupów, wózka i mebli, a przy odsprzedaży węższa grupa kupujących. Im wyżej, tym bardziej to waży. Zapytaj, czy wspólnota rozważała dobudowę windy, bo to koszt dzielony na lokale.',0,0,'Lokal na piętrze w budynku bez windy, co obniża jego wartość rynkową wobec porównywalnych lokali z windą.');
+    if(v==='ostatnie')return Y('Ostatnie piętro pod dachem','Dwa ryzyka: przecieki i przegrzewanie latem. Poproś o protokół ostatniego przeglądu dachu i zapytaj, kiedy dach był remontowany. Na oględzinach obejrzyj sufity i narożniki pod kątem zacieków, a w upalny dzień sprawdź temperaturę.',0,0,'Lokal pod dachem: ryzyko przecieków i przegrzewania, stan dachu do potwierdzenia protokołem przeglądu.');
+    if(v==='parter')return G('Parter','Łatwy dostęp bez schodów. Na oględzinach sprawdź wilgoć od piwnic, hałas od wejścia i śmietnika oraz zabezpieczenia okien.');
+    if(v==='winda')return G('Piętro z windą','Wygodnie na co dzień. Zapytaj o wiek windy i o to, czy w planie remontów jest jej wymiana, bo to jeden z droższych remontów wspólnoty.');
+    return null;},
+  help:`<b>Na miejscu:</b> przejedź windą, posłuchaj, czy nie hałasuje, i zapytaj sąsiadów, jak często się psuje.
+   Sprawdź na klatce tabliczkę z datą ostatniego dozoru technicznego.
+   <br><br><b>Ostatnie piętro:</b> zapytaj zarządcę o rok remontu dachu i o to, czy nad lokalem jest strych, czy stropodach
+   (stropodach bez wentylacji łatwiej się przegrzewa i zawilgaca).`},
+
+ {id:'l_oplaty', core:true, src:'wlasne', mode:'man', q:'Miesięczne opłaty do wspólnoty albo spółdzielni (zł)', type:'text', ph:'np. 850',
+  scr:`Z ogłoszenia przepisz czynsz administracyjny albo opłaty miesięczne do wspólnoty lub spółdzielni, same cyfry. Jeśli ogłoszenie mówi, co w to wchodzi (ogrzewanie, woda, fundusz remontowy), dodaj to w notatce. Jeśli kwoty nie ma, napisz to w notatce.`,
+  why:'Opłaty to stały koszt na lata. Wysoka zaliczka może oznaczać kredyt wspólnoty albo duży fundusz remontowy, bardzo niska zaniedbany budynek bez rezerw.',
+  help:`<b>Poproś o rozliczenie</b> ostatniego miesiąca z podziałem: eksploatacja i zarząd, fundusz remontowy, ogrzewanie, woda i ścieki,
+   wywóz odpadów, media części wspólnych. Zapytaj, czy po rozliczeniu rocznym były dopłaty i w jakiej wysokości.
+   <br><br><b>Porównaj</b> z podobnymi blokami w okolicy (ogłoszenia podają czynsz). Różnica w górę to zwykle kredyt albo fundusz,
+   różnica w dół to oszczędzanie na remontach.
+   <br><br><b>Ogrzewanie:</b> zapytaj, czy rozliczane według podzielników, czy ryczałtem, i ile wyszło za ostatni sezon.`},
+
+ {id:'l_remonty', src:'wlasne', mode:'man', q:'Jakie remonty wspólnota planuje albo prowadzi i czy jest na nie fundusz?',
+  why:'Remont części wspólnych płacą właściciele proporcjonalnie do udziału. Uchwała podjęta przed zakupem to twój koszt, jeśli nie zapiszesz inaczej w umowie.',
+  type:'select', opts:[['brak','Nic dużego w planach, fundusz pokrywa bieżące naprawy'],['plan','Planowany duży remont z funduszu (dach, elewacja, instalacje, winda)'],
+    ['doplata','Uchwalona albo planowana dopłata jednorazowa od właścicieli'],['kredyt','Wspólnota spłaca kredyt'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='plan')return Y('Planowany duży remont','Jeśli fundusz go nie pokryje, wspólnota podniesie zaliczki albo uchwali dopłatę. Poproś o uchwałę, kosztorys i stan funduszu na koniec ostatniego roku. Udział lokalu w koszcie to udział w nieruchomości wspólnej z działu I-Sp księgi pomnożony przez kwotę remontu.',0,0,'Wspólnota planuje remont części wspólnych, którego koszt przypadnie w części na ten lokal, co powinno obniżyć cenę.');
+    if(v==='doplata')return Y('Dopłata jednorazowa od właścicieli','Dopłata uchwalona przed sprzedażą obciąża sprzedającego, uchwalona po sprzedaży nabywcę. Ustal termin i kwotę przypadającą na lokal, a w umowie zapisz, kto ją wnosi.',0,0,'Uchwalona dopłata na remont części wspólnych; kwota przypadająca na lokal do uwzględnienia w cenie albo do zapłaty przez sprzedającego przed aktem.');
+    if(v==='kredyt')return Y('Kredyt wspólnoty','Raty wchodzą w zaliczki na lata. Zapytaj o saldo, termin spłaty i cel kredytu. Kredyt termomodernizacyjny zwykle obniżył koszty ogrzewania, kredyt na spłatę długów to zły sygnał.',0,0,'Lokal uczestniczy w spłacie kredytu wspólnoty, co podnosi stałe koszty utrzymania.');
+    if(v==='brak')return G('Bez dużych remontów w planach','Sprawdź mimo to protokół przeglądu pięcioletniego: brak planów przy złym stanie budynku znaczy tylko, że remont jeszcze nie został uchwalony.');
+    return null;},
+  help:`<b>Dokumenty, o które prosisz sprzedającego albo zarządcę:</b> uchwały z ostatnich dwóch, trzech zebrań, plan gospodarczy
+   na bieżący rok, sprawozdanie finansowe za ostatni rok, stan funduszu remontowego, protokół przeglądu pięcioletniego.
+   W spółdzielni: plan remontów nieruchomości i informacja o funduszu remontowym tej nieruchomości.
+   <br><br><b>Policz swój udział:</b> udział w nieruchomości wspólnej (ułamek z działu I-Sp księgi lokalu) razy koszt remontu.
+   Przy 60-metrowym lokalu w bloku z 60 lokalami remont elewacji za milion złotych to kilkanaście tysięcy na lokal.
+   <br><br><b>Zapytaj wprost:</b> „Co było ostatnio remontowane, co jest w planie na dwa lata i czy były dopłaty?”.`},
+
+ {id:'l_zaleglosci', src:'wlasne', mode:'man', q:'Czy lokal i wspólnota są bez zaległości?',
+  why:'Zaległości sprzedającego wracają jako kłopot przy akcie, a długi wspólnoty jako wyższe zaliczki.',
+  type:'select', opts:[['czysto','Lokal bez zaległości, wspólnota bez długów'],['lokal','Lokal ma zaległości w opłatach'],
+    ['wspolnota','Wspólnota albo spółdzielnia ma zadłużenie'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='lokal')return Y('Zaległości sprzedającego wobec wspólnoty','Zaległe opłaty to co do zasady dług sprzedającego, nie obciążenie lokalu, ale zarządca będzie o nie upominał nowego właściciela, a spółdzielnia może nie wydać zaświadczenia do aktu. Zapisz w umowie, że sprzedający spłaca zaległości przed aktem, i poproś o zaświadczenie o braku zaległości z datą tuż przed podpisaniem.',0,0,'Lokal ma zaległości wobec wspólnoty; ich spłata przed aktem leży po stronie sprzedającego.');
+    if(v==='wspolnota')return R('Zadłużona wspólnota albo spółdzielnia','Dług wspólnoty spłacają właściciele w zaliczkach, a w skrajnym przypadku komornik zajmuje rachunek wspólnoty i stają remonty oraz dostawy. Poproś o sprawozdanie finansowe, listę zobowiązań i zapytaj zarządcę wprost o egzekucje i procesy.',0,0,'Wspólnota jest zadłużona, co oznacza wyższe zaliczki i ryzyko przerw w utrzymaniu budynku.');
+    if(v==='czysto')return G('Bez zaległości','Poproś mimo to o zaświadczenie o braku zaległości z datą tuż przed aktem.');
+    return null;},
+  help:`<b>Zaświadczenie o braku zaległości</b> wydaje zarządca albo spółdzielnia na wniosek właściciela. Notariusz zwykle o nie pyta,
+   a w spółdzielni jest potrzebne do aktu.
+   <br><br><b>Długi wspólnoty</b> zobaczysz w sprawozdaniu finansowym (zobowiązania) i w uchwale o przyjęciu sprawozdania.
+   Zapytaj też o procesy sądowe z wykonawcami i o to, czy wspólnota nie ma zaległości wobec dostawcy ciepła.`},
+
+ {id:'l_przynaleznosci', src:'wlasne', mode:'man', q:'Jak zapisane są piwnica, komórka i miejsce postojowe?',
+  why:'Komórka „od zawsze nasza” bez wpisu w księdze to część nieruchomości wspólnej, którą wspólnota może przydzielić inaczej.',
+  type:'select', opts:[['kw','W księdze: pomieszczenie przynależne albo udział w garażu z własną księgą'],['zwyczaj','Przypisane zwyczajowo, bez wpisu'],
+    ['brak','Brak piwnicy i miejsca postojowego'],['?','Nie ustalono']],
+  flag:v=>{
+    if(v==='zwyczaj')return Y('Piwnica albo miejsce postojowe bez tytułu prawnego','Komórka przypisana zwyczajowo i miejsce na podwórku to część nieruchomości wspólnej. Wspólnota może zmienić zasady korzystania uchwałą, a ty nie masz się na co powołać. Jeśli miejsce postojowe wliczono w cenę, sprawdź, czy jest ujęte w księdze lokalu jako pomieszczenie przynależne, w udziale w hali garażowej albo w umowie o podziale do korzystania wpisanej do księgi gruntu.',0,0,'Piwnica i miejsce postojowe nie mają tytułu prawnego wpisanego w księdze, więc nie powinny podnosić ceny lokalu.');
+    if(v==='brak')return Y('Bez piwnicy i miejsca postojowego','Rzeczy sezonowe i rower zostają w mieszkaniu, a auto na ulicy. Sprawdź strefę płatnego parkowania i zasady abonamentu dla mieszkańców.',0,0,null);
+    if(v==='kw')return G('Pomieszczenia przynależne i miejsce postojowe z tytułem prawnym','Wpis w księdze wiąże wspólnotę i kolejnych nabywców.');
+    return null;},
+  help:`<b>Gdzie szukać:</b> dział I-O księgi lokalu wymienia pomieszczenia przynależne (piwnica, komórka). Miejsce w hali garażowej
+   to zwykle udział w odrębnym lokalu garażowym z własną księgą albo podział do korzystania wpisany w dziale III księgi gruntu.
+   <br><br><b>Zapytaj:</b> „Na jakiej podstawie korzystacie z tej piwnicy i z tego miejsca?”. Odpowiedź „tak było zawsze” znaczy brak tytułu.`},
+
+ {id:'l_czesci_wspolne', src:'wlasne', mode:'field', obs:true, q:'W jakim stanie są części wspólne: klatka, piwnice, elewacja, dach?',
+  task:`Zbierz poszlaki o stanie części wspólnych ze zdjęć w ogłoszeniu i ze Street View: stan elewacji i loggii, czy budynek jest docieplony, czy widać pęknięcia, zacieki albo odpadający tynk. Jeśli ogłoszenie podaje rok ostatnich remontów, przepisz go. To tylko materiał do notatki, odpowiedź wybiorę na miejscu.`,
+  why:'Stan klatki i piwnic mówi, jak działa wspólnota. Zalane piwnice i pęknięta elewacja to remonty, które zapłacisz w zaliczkach.',
+  type:'select', opts:[['dobry','Zadbane, bez śladów wilgoci i pęknięć'],['srednie','Zużyte, ale bez poważnych wad'],['zly','Zacieki, pęknięcia, odpadający tynk, zalane piwnice'],['?','Nie oglądano']],
+  flag:v=>{
+    if(v==='zly')return Y('Zaniedbane części wspólne','To zapowiedź remontów, które zapłacisz w zaliczkach, i sygnał, jak działa wspólnota. Zalane piwnice oznaczają problem z izolacją albo kanalizacją budynku. Poproś o protokół przeglądu pięcioletniego i plan remontów, a cenę negocjuj z udziałem lokalu w spodziewanym koszcie.',0,0,'Części wspólne budynku wymagają remontu, którego koszt przypadnie w części na ten lokal.');
+    if(v==='srednie')return G('Części wspólne zużyte, bez poważnych wad','Zapytaj, co jest w planie remontów na najbliższe lata.');
+    if(v==='dobry')return G('Części wspólne zadbane','Dobry znak dla całej wspólnoty.');
+    return null;},
+  help:`<b>Na miejscu obejrzyj:</b> klatkę od parteru do ostatniego piętra, piwnicę (zapach stęchlizny, ślady wody na ścianach, poziom
+   zawilgocenia przy podłodze), elewację z zewnątrz (pęknięcia, odspojony tynk, rdzawe zacieki przy balkonach), dach, jeśli da się
+   wejść na strych albo zobaczyć z góry.
+   <br><br><b>Zapytaj sąsiada z klatki:</b> czy były zalania, czy winda się psuje, czy wspólnota reaguje na zgłoszenia.`}
+]},
+
 /* ---------------- M3 PLAN I ZABUDOWA ---------------- */
 {id:'m3', name:'Plan', icon:'3', title:'Plan miejscowy, WZ i możliwości zabudowy',
  lead:'Stan prawny mocno się zmienił w 2026 roku. Jeśli planujesz rozbudowę, przeczytaj to uważnie.',
  checks:[
 
- {id:'p_alert', core:true, src:'wlasne', mode:'info', type:'info', q:'Co się zmieniło w 2026 roku — przeczytaj to najpierw',
+ {id:'p_alert', typ:'dom', core:true, src:'wlasne', mode:'info', type:'info', q:'Co się zmieniło w 2026 roku — przeczytaj to najpierw',
   help:`<b>Trzy daty, które musisz znać:</b>
    <ul><li><b>31 sierpnia 2026</b> — ostateczny termin uchwalenia planów ogólnych przez gminy (przesunięty nowelizacją
      z 30 kwietnia 2026 z pierwotnego 30 czerwca). Do tego dnia obowiązują stare studia uwarunkowań.</li>
@@ -1873,7 +2156,7 @@ Ogłoszenie pośrednika bez takich wzmianek to brak danych, a nie kod zgadza: zo
    <br><br><b>Ważność decyzji WZ:</b> te, które stały się prawomocne do 31 grudnia 2025, są bezterminowe.
    Wydane od 1 stycznia 2026 tracą ważność po 5 latach od uprawomocnienia.`},
 
- {id:'p_mpzp', core:true, src:'raport', mode:'semi', q:'Czy działka jest objęta miejscowym planem zagospodarowania (MPZP)?',
+ {id:'p_mpzp', typ:'dom', core:true, src:'raport', mode:'semi', q:'Czy działka jest objęta miejscowym planem zagospodarowania (MPZP)?',
   why:'Plan miejscowy jest prawem miejscowym. Rozstrzyga, co i jak możesz budować, bez uznaniowości urzędnika.',
   type:'select', opts:[['tak','Tak, jest MPZP'],['nie','Nie ma planu'],['?','Nie sprawdzone']],
   task:`Ustal, czy działka jest objęta miejscowym planem zagospodarowania przestrzennego.
@@ -1892,7 +2175,7 @@ Ogłoszenie pośrednika bez takich wzmianek to brak danych, a nie kod zgadza: zo
    <li>Telefonicznie: wydział architektury urzędu gminy. Podaj numer działki, powiedzą w minutę.</li></ol>
    <b>Zamów wypis i wyrys z MPZP</b> jeśli transakcja robi się poważna. To dokument urzędowy, w przeciwieństwie do podglądu na mapie.`},
 
- {id:'p_przezn', core:true, src:'raport', mode:'semi', q:'Jakie przeznaczenie ma działka w planie?',
+ {id:'p_przezn', typ:'dom', core:true, src:'raport', mode:'semi', q:'Jakie przeznaczenie ma działka w planie?',
   type:'select', opts:[['MN','MN — zabudowa mieszkaniowa jednorodzinna'],['MNU','MN/U — mieszkaniowo-usługowa'],['MW','MW — wielorodzinna'],['RM','RM — zabudowa zagrodowa'],['R','R — tereny rolne'],['ZL','ZL — lasy'],['inne','Inne / mieszane'],['nd','Nie dotyczy — brak MPZP']],
   task:`Ustal symbol przeznaczenia terenu dla tej działki w planie miejscowym (np. MN, MN/U, RM, R, ZL).
 1. Otwórz portal mapowy gminy (wyszukaj "[nazwa gminy] mpzp mapa").
@@ -1915,7 +2198,7 @@ Ogłoszenie pośrednika bez takich wzmianek to brak danych, a nie kod zgadza: zo
    <br><br><b>Zawsze czytaj treść uchwały, nie tylko rysunek.</b> Tam są zapisy o wysokości, kącie dachu, kolorystyce
    i minimalnej powierzchni działki, które potrafią zablokować twoje plany.`},
 
- {id:'p_planogolny', src:'raport', mode:'semi', q:'Czy gmina uchwaliła plan ogólny?',
+ {id:'p_planogolny', typ:'dom', src:'raport', mode:'semi', q:'Czy gmina uchwaliła plan ogólny?',
   why:'Po 31 sierpnia 2026 gmina bez planu ogólnego nie wyda nowej decyzji WZ.',
   type:'select', opts:[['uchwalony','Tak, uchwalony'],['projekt','W trakcie — jest projekt'],['brak','Nie ma i nie widać projektu'],['nd','Nie dotyczy — jest MPZP'],['?','Nie sprawdzone']],
   task:`Ustal, na jakim etapie jest plan ogólny gminy. To istotne, bo od 1 września 2026 decyzja o warunkach zabudowy może być wydana tylko w zgodzie z planem ogólnym i w obszarze uzupełnienia zabudowy.
@@ -1937,7 +2220,7 @@ Ogłoszenie pośrednika bez takich wzmianek to brak danych, a nie kod zgadza: zo
    <br><br><b>Dlaczego to teraz kluczowe:</b> obszar uzupełnienia zabudowy (OUZ) to jedyne miejsce, gdzie po 1 września 2026
    można wydać WZ poza planem miejscowym.`},
 
- {id:'p_wz', core:true,
+ {id:'p_wz', typ:'dom', core:true,
   scr:`Ten punkt ma znaczenie tylko wtedy, gdy działka nie jest objęta planem miejscowym (zadanie przy p_mpzp). Jeśli plan jest, wybierz kod nd.
 Jeśli planu nie ma: sprawdź, czy ogłoszenie wspomina o decyzji o warunkach zabudowy, i przepisz jej datę. Potem poszukaj w BIP gminy rejestru wydanych decyzji o warunkach zabudowy dla tej działki albo ulicy.
 Progi dat: decyzja prawomocna do 31.12.2025 albo wydana na wniosek złożony przed 16.10.2025 jest bezterminowa, późniejsza jest ważna 5 lat.
@@ -1962,7 +2245,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <li><b>Parametry</b> — powierzchnia zabudowy, wysokość, kąt dachu, linia zabudowy.</li></ol>
    <b>Uwaga:</b> WZ to nie pozwolenie na budowę. To dopiero pierwszy krok.`},
 
- {id:'p_linia', src:'wlasne', mode:'man', q:'Jaka linia zabudowy obowiązuje na działce?',
+ {id:'p_linia', typ:'dom', src:'wlasne', mode:'man', q:'Jaka linia zabudowy obowiązuje na działce?',
   why:'Różnica między nieprzekraczalną a obowiązującą decyduje, czy możesz cofnąć dom od ulicy.',
   type:'select', opts:[['nieprzekr','Nieprzekraczalna'],['obow','Obowiązująca'],['brak','Brak / nie dotyczy'],['?','Nie sprawdzone']],
   flag:v=>{
@@ -1976,7 +2259,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <ul><li><b>Nieprzekraczalna</b> — nie wolno wyjść przed nią, ale można się cofnąć. Dobrze.</li>
    <li><b>Obowiązująca</b> — ściana frontowa musi stanąć dokładnie na niej. Bez wyboru.</li></ul>`},
 
- {id:'p_arch', src:'wlasne', mode:'man', q:'Czy plan narzuca formę architektoniczną budynku?',
+ {id:'p_arch', typ:'dom', src:'wlasne', mode:'man', q:'Czy plan narzuca formę architektoniczną budynku?',
   why:'Kąt dachu, jego kształt i kolorystyka bywają zapisane sztywno. To wyklucza część projektów.',
   type:'select', opts:[['brak','Bez istotnych ograniczeń'],['sredni','Ograniczenia do przyjęcia'],['ostre','Sztywne wymagania'],['?','Nie sprawdzone']],
   flag:v=>{
@@ -1990,7 +2273,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <br><br><b>Typowe zapisy, które zaskakują:</b> kąt dachu 35–45 stopni (wyklucza dach płaski), dach wielospadowy w formie koperty,
    ceglasta kolorystyka pokrycia, zakaz sidingu, maksymalna liczba kondygnacji.`},
 
- {id:'p_wskazniki', src:'wlasne', mode:'man', q:'Czy przeliczyłeś wskaźniki: powierzchnię zabudowy i biologicznie czynną?',
+ {id:'p_wskazniki', typ:'dom', src:'wlasne', mode:'man', q:'Czy przeliczyłeś wskaźniki: powierzchnię zabudowy i biologicznie czynną?',
   why:'Na małej działce wysoki wymóg PBC potrafi wykluczyć garaż albo taras.',
   type:'select', opts:[['ok','Tak, mieszczę się z zapasem'],['ciasno','Tak, ale jest ciasno'],['nie','Nie liczyłem'],['nd','Nie planuję zmian']],
   flag:v=>{
@@ -2028,7 +2311,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
  lead:'Przy kupnie domu to ta sekcja generuje największe kwoty. Samowola budowlana i wilgoć potrafią kosztować więcej niż sama działka.',
  checks:[
 
- {id:'b_pozwolenie', src:'wlasne', mode:'man', q:'Czy sprzedający ma komplet dokumentów budowy?',
+ {id:'b_pozwolenie', typ:'dom', src:'wlasne', mode:'man', q:'Czy sprzedający ma komplet dokumentów budowy?',
   why:'Bez dokumentów nie wiesz, czy kupujesz legalny budynek.',
   type:'select', opts:[['komplet','Tak, komplet'],['czesc','Częściowo'],['brak','Brak dokumentów'],['stary','Budynek sprzed 1995 r. — dokumentów nie ma']],
   flag:v=>{
@@ -2046,7 +2329,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <li><b>Świadectwo charakterystyki energetycznej</b> — sprzedający ma ustawowy obowiązek je przekazać.</li></ol>
    <b>Weryfikacja niezależna:</b> zapytaj w PINB, czy dla tej działki toczy się lub toczyło postępowanie. To informacja publiczna.`},
 
- {id:'b_samowola', src:'wlasne', mode:'field', q:'Czy stan faktyczny zgadza się z projektem i mapą?',
+ {id:'b_samowola', typ:'dom', src:'wlasne', mode:'field', q:'Czy stan faktyczny zgadza się z projektem i mapą?',
   task:`Porównaj to, co stoi na działce, z tym, co jest w ewidencji budynków.
 1. Otwórz geoportal powiatowy albo mapy.geoportal.gov.pl. Włącz warstwę budynków z ewidencji gruntów i budynków razem z opisami budynków.
 2. Wypisz wszystkie budynki ujawnione na tej działce: funkcja, powierzchnia zabudowy, liczba kondygnacji, rok budowy, jeśli serwis je podaje.
@@ -2087,7 +2370,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <b>Sygnał ostrzegawczy:</b> świeżo pomalowany fragment ściany w starym domu albo intensywny odświeżacz powietrza podczas oględzin.
    <br><br><b>Miernik wilgotności</b> kosztuje ok. 100 zł. Przy zakupie domu za kilkaset tysięcy to najlepiej wydane pieniądze.`},
 
- {id:'b_pokrycie', src:'wlasne', mode:'field', q:'Z czego jest pokrycie dachu?',
+ {id:'b_pokrycie', typ:'dom', src:'wlasne', mode:'field', q:'Z czego jest pokrycie dachu?',
   obs:true,
   task:`Zbierz wstępne rozpoznanie pokrycia dachu ze zdjęć lotniczych.
 1. Otwórz mapy.geoportal.gov.pl, włącz aktualną ortofotomapę w największym dostępnym powiększeniu i podaj rok zdjęcia.
@@ -2115,7 +2398,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <b>Zapytaj o rok położenia</b> i czy dach był kryty od nowa, czy nowe pokrycie nałożono na stare. Nakładanie zdarza się
    przy blachodachówce kładzionej wprost na eternit — wtedy azbest nadal tam jest, tylko go nie widać.`},
 
- {id:'b_dach', src:'wlasne', mode:'field', q:'W jakim stanie jest dach i kominy?',
+ {id:'b_dach', typ:'dom', src:'wlasne', mode:'field', q:'W jakim stanie jest dach i kominy?',
   why:'Materiał to jedno, stan to drugie — nawet ceramika po pięćdziesięciu latach wymaga przeglądu.',
   type:'select', opts:[['dobry','Dobry / niedawno wymieniony'],['sredni','Zużyty, do wymiany za kilka lat'],['zly','Zły — przecieki, ubytki'],['?','Nie oceniono']],
   flag:v=>{
@@ -2130,7 +2413,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <br><br><b>Zapytaj wprost:</b> „W którym roku wymieniano pokrycie?" i o protokół przeglądu kominiarskiego z ostatniego roku.
    Przegląd jest obowiązkowy raz w roku.`},
 
- {id:'b_azbest', src:'wlasne', mode:'field', q:'Czy na dachu lub budynkach gospodarczych jest eternit (azbest)?',
+ {id:'b_azbest', typ:'dom', src:'wlasne', mode:'field', q:'Czy na dachu lub budynkach gospodarczych jest eternit (azbest)?',
   obs:true,
   task:`Sprawdź, czy w zdjęciach i rejestrach widać ślad eternitu na tej nieruchomości.
 1. Otwórz mapy.geoportal.gov.pl, włącz aktualną ortofotomapę i obejrzyj dach domu oraz wszystkie budynki gospodarcze na działce. Płyta falista daje z góry charakterystyczne, regularne prążkowanie i szary, matowy odcień. Opisz, co widzisz na każdym obiekcie osobno.
@@ -2325,7 +2608,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
  lead:'Przy istniejącym domu media zwykle są. Pytanie brzmi: jakie, w jakim stanie i ile kosztuje ich utrzymanie.',
  checks:[
 
- {id:'u_prad', core:true, src:'raport', mode:'field', q:'Przyłącze elektryczne',
+ {id:'u_prad', typ:'dom', core:true, src:'raport', mode:'field', q:'Przyłącze elektryczne',
   task:`Sprawdź przyłącze elektryczne w ewidencji uzbrojenia terenu.
 1. Otwórz geoportal powiatowy i włącz warstwę GESUT, podwarstwa elektroenergetyczna.
 2. Sprawdź, czy do budynku na działce dochodzi przewód elektroenergetyczny i czy w drodze biegnie sieć. Zapisz etykiety obiektów.
@@ -2341,7 +2624,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <br><br><b>Poproś o umowę z operatorem</b> i sprawdź <b>moc przyłączeniową</b> (w kW). Dla domu z pompą ciepła potrzebujesz zwykle minimum 12–14 kW.
    <br><br>Zapytaj też o zaległości. Dług za prąd nie przechodzi na ciebie, ale odcięte przyłącze i tak trzeba przywrócić.`},
 
- {id:'u_woda', core:true, src:'raport', mode:'field', q:'Zaopatrzenie w wodę',
+ {id:'u_woda', typ:'dom', core:true, src:'raport', mode:'field', q:'Zaopatrzenie w wodę',
   task:`Sprawdź zaopatrzenie w wodę w ewidencji uzbrojenia terenu.
 1. Otwórz geoportal powiatowy, włącz warstwę GESUT, podwarstwa wodociągowa.
 2. Ustal, czy w drodze przy działce biegnie wodociąg i czy do budynku dochodzi przyłącze. Zapisz etykiety i średnice, jeśli serwis je podaje.
@@ -2357,7 +2640,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <br><br><b>Badanie wody zleć zanim kupisz</b>, nie po. Kosztuje kilkaset złotych, a wynik potrafi zmienić decyzję.
    <br><br><b>Przy wodociągu</b> poproś o rachunki i sprawdź, czy licznik jest legalizowany.`},
 
- {id:'u_kanal', core:true, src:'raport', mode:'field', q:'Odprowadzenie ścieków',
+ {id:'u_kanal', typ:'dom', core:true, src:'raport', mode:'field', q:'Odprowadzenie ścieków',
   task:`Sprawdź odprowadzenie ścieków w ewidencji uzbrojenia terenu.
 1. Otwórz geoportal powiatowy, włącz warstwę GESUT, podwarstwa kanalizacyjna.
 2. Ustal, czy w drodze biegnie kanalizacja sanitarna i czy od budynku odchodzi przewód kanalizacyjny do studzienki w pasie drogowym. Zapisz etykiety obiektów.
@@ -2374,7 +2657,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <br><br><b>Sprawdź w gminie</b>, czy jest plan budowy kanalizacji w tej okolicy. Jeśli tak, przyłączenie może być obowiązkowe.
    <br><br><b>Przy oczyszczalni</b> poproś o zgłoszenie do gminy i protokoły serwisowe.`},
 
- {id:'u_gaz', src:'raport', mode:'field', q:'Przyłącze gazowe',
+ {id:'u_gaz', typ:'dom', src:'raport', mode:'field', q:'Przyłącze gazowe',
   task:`Sprawdź przyłącze gazowe w ewidencji uzbrojenia terenu.
 1. Otwórz geoportal powiatowy, włącz warstwę GESUT, podwarstwa gazowa.
 2. Ustal dwie rzeczy osobno: czy gazociąg biegnie w drodze przy działce i czy od niego odchodzi przyłącze wchodzące na działkę. Zapisz etykiety obiektów.
@@ -2401,7 +2684,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <br><br><b>Zrób test na miejscu:</b> podczas oględzin włącz test prędkości na telefonie w kilku pomieszczeniach,
    zwłaszcza tam, gdzie planujesz biuro.`},
 
- {id:'u_przez', src:'raport', mode:'semi', q:'Czy przez działkę przebiegają sieci obce (rury, kable, linie)?',
+ {id:'u_przez', typ:'dom', src:'raport', mode:'semi', q:'Czy przez działkę przebiegają sieci obce (rury, kable, linie)?',
   type:'yn', opts:YN,
   task:`Sprawdź, czy przez działkę przebiegają sieci uzbrojenia terenu.
 1. Otwórz geoportal powiatowy — powiatowe serwisy częściej mają warstwy uzbrojenia niż krajowy.
@@ -2419,7 +2702,7 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
 ]},
 
 /* ---------------- M6 DROGA ---------------- */
-{id:'m6', name:'Droga', icon:'7', title:'Dostęp do drogi publicznej',
+{id:'m6', typ:'dom', name:'Droga', icon:'7', title:'Dostęp do drogi publicznej',
  lead:'Bez prawnego dostępu do drogi publicznej nie ma pozwolenia na budowę ani rozbudowę. To jedna z niewielu wad, których nie da się szybko naprawić pieniędzmi.',
  checks:[
 
@@ -2543,7 +2826,7 @@ Widoczny wjazd bez informacji o uzgodnieniu to kod istnieje, wjazd przez przepus
    <br><br><b>Objawy w terenie:</b> pofalowana powierzchnia zbocza, pochylone drzewa („pijany las"), pęknięcia w gruncie,
    przechylone słupy i ogrodzenia, ukośne pęknięcia w ścianach budynku, klinujące się drzwi i okna.`},
 
- {id:'s_natura', core:true, src:'raport', mode:'semi', q:'Czy nieruchomość leży w formie ochrony przyrody?',
+ {id:'s_natura', typ:'dom', core:true, src:'raport', mode:'semi', q:'Czy nieruchomość leży w formie ochrony przyrody?',
   type:'select', opts:[['nie','Nie'],['natura','Natura 2000'],['park','Park krajobrazowy'],['obszar','Obszar chronionego krajobrazu'],['rezerwat','Rezerwat / park narodowy / otulina'],['?','Nie sprawdzone']],
   task:`Sprawdź, czy nieruchomość leży w obszarze objętym ochroną przyrody.
 1. Otwórz Geoserwis GDOŚ: geoserwis.gdos.gov.pl/mapy
@@ -2564,7 +2847,7 @@ Widoczny wjazd bez informacji o uzgodnieniu to kod istnieje, wjazd przez przepus
    <br><br><b>Przeczytaj akt powołujący</b> daną formę ochrony (uchwała sejmiku albo rozporządzenie). Tam są konkretne zakazy.
    <br><br><b>Częsty zakaz, który zaskakuje:</b> ograniczenie zabudowy w pasie od brzegu rzek i jezior na obszarach chronionego krajobrazu.`},
 
- {id:'s_drzewa', src:'wlasne', mode:'field', q:'Czy planujesz wycinkę drzew i czy przekraczają one limity?',
+ {id:'s_drzewa', typ:'dom', src:'wlasne', mode:'field', q:'Czy planujesz wycinkę drzew i czy przekraczają one limity?',
   type:'select', opts:[['nie','Nie planuję wycinki'],['ponizej','Planuję, drzewa poniżej limitu'],['powyzej','Planuję, drzewa powyżej limitu'],['?','Nie sprawdzone']],
   flag:v=>{
     if(v==='powyzej')return Y('Wycinka drzew wymagająca zgłoszenia','Potrzebne zgłoszenie do gminy. Urząd dokonuje oględzin i ma określony czas na wniesienie sprzeciwu. Jeśli w ciągu 5 lat od wycinki postawisz w tym miejscu obiekt związany z działalnością gospodarczą, gmina naliczy opłatę wstecz. Za wycinkę bez wymaganego zgłoszenia kara wynosi dwukrotność opłaty za legalne usunięcie.',0,15000,null);
@@ -2855,7 +3138,8 @@ const MODLINKS={
  m6:['geoportal','drogi','maps','street','wody'],
  m7:['isok','sopo','gdos','gios'],
  m8:['mpzp','gddkia','zdw','aktualnosciGmina','osm','maps'],
- m9:['rcn','oferta','maps']
+ m9:['rcn','oferta','maps'],
+ m10:['ekw','oferta','maps','street']
 };
 function toolbar(mid){
   const p=S.parcel||{};
@@ -2924,7 +3208,7 @@ function render(){
   else viewModule(M.find(m=>m.id===TAB));
   paintBar();
   $('#hdTitle').textContent = S.meta.adres? S.meta.adres.slice(0,42) : APP.name;
-  $('#hdSub').textContent = APP.name+' v'+APP.ver+(S.tryb?' · '+TRYBY[S.tryb]:'')+' · '+APP.prawo;
+  $('#hdSub').textContent = APP.name+' v'+APP.ver+' · '+TYPY[typNier()]+(S.tryb?' · '+TRYBY[S.tryb]:'')+' · '+APP.prawo;
 }
 
 /* ---------- WAGA PYTANIA ----------
@@ -2984,10 +3268,10 @@ const BADGE_PROMPT='<span class="badge b-semi">prompt</span>';
 
 function viewModule(m){
   if(!m)return;
-  const cs=m.checks.filter(wTrybie);
-  const ukryte=m.checks.length-cs.length;
+  const cs=m.checks.filter(wTrybie), wszystkie=m.checks.filter(dlaTypu).length;
+  const ukryte=wszystkie-cs.length;
   let h=`<div class="card"><h2>${esc(m.title)}</h2><p class="lead">${esc(m.lead)}</p>
-    ${ukryte?`<p class="lead" style="margin:0"><span class="pill">screening</span> ${cs.length} z ${m.checks.length} pytań tej sekcji.
+    ${ukryte?`<p class="lead" style="margin:0"><span class="pill">screening</span> ${cs.length} z ${wszystkie} pytań tej sekcji.
       Pozostałe ${ukryte} dojdą po poszerzeniu do pełnego audytu.</p>`:''}</div>`;
   h+=bilansPasek(m);
   h+=toolbar(m.id);
@@ -3090,10 +3374,10 @@ function viewWizyta(){
       <button class="btn sm sec" onclick="document.getElementById('fieldF').click()">Wczytaj wypełnioną listę</button>
     </div>
   </div>`;
-  h+=bilansPasek({checks:mods.flatMap(m=>m.checks)});
+  h+=bilansPasek({checks:mods.flatMap(m=>m.checks.filter(dlaTypu))});
   mods.forEach(m=>{
     h+=`<div class="card"><h2>${esc(m.title)}</h2><p class="lead">${esc(m.lead)}</p>`;
-    m.checks.forEach((c,i)=>{h+=renderCheck(c,i+1);});
+    m.checks.filter(dlaTypu).forEach((c,i)=>{h+=renderCheck(c,i+1);});
     h+='</div>';
   });
   h+=`<div class="card pcard">
@@ -3142,7 +3426,7 @@ function copyPromptKsiegi(btn){
 }
 function promptKsiega(){
   const m=M.find(x=>x.id==='m2');
-  const cs=m.checks.filter(c=>c.type!=='info'&&KW_POMIN.indexOf(c.id)<0);
+  const cs=m.checks.filter(c=>dlaTypu(c)&&c.type!=='info'&&KW_POMIN.indexOf(c.id)<0);
   const F=knownFacts({});
   let t=`[${APP.name} v${APP.ver}] Analiza treści księgi wieczystej
 Nieruchomość: ${S.meta.adres||'(adres nie podany)'}
@@ -3235,7 +3519,13 @@ function startDane(){
   const p=S.parcel||{};
   return `<div class="card">
     <h2>Nieruchomość</h2>
-    <p class="lead">Adres albo numer działki i link do ogłoszenia. Tyle wystarczy, żeby ruszyć, resztę ustali wtyczka.</p>
+    <p class="lead">Rodzaj nieruchomości, adres albo numer działki i link do ogłoszenia. Tyle wystarczy, żeby ruszyć, resztę ustali research.</p>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn ${typNier()==='dom'?'':'sec'}" onclick="ustawTyp('dom')">Dom z działką</button>
+      <button class="btn ${typNier()==='mieszkanie'?'':'sec'}" onclick="ustawTyp('mieszkanie')">Mieszkanie w bloku</button>
+    </div>
+    ${typNier()==='mieszkanie'?`<p class="lead" style="margin:0 0 10px">Mieszkanie: bez pytań o grunt, drogę i media działki, za to z sekcją Blok
+      (prawo do lokalu, wspólnota, remonty, piętro). Działka pod budynkiem nadal się przydaje: do planu sąsiedztwa, powodzi i osuwisk.</p>`:''}
     <label class="f"><span>Adres</span>
       <input type="text" id="inAdr" value="${esc(S.meta.adres)}" placeholder="np. Kurowskiego 6, Luboń"
         oninput="meta('adres',this.value)" onkeydown="if(event.key==='Enter')findAddr()"></label>
@@ -3244,7 +3534,7 @@ function startDane(){
       <button class="btn sec" onclick="useGPS()">Jestem tutaj (GPS)</button>
     </div>
     <div id="findMsg">${LASTMSG}</div>
-    <label class="f"><span>Numer działki, jeśli znasz</span>
+    <label class="f"><span>Numer działki${typNier()==='mieszkanie'?' pod budynkiem':''}, jeśli znasz</span>
       <input type="text" id="inId" value="${esc(p.id||S.meta.dzialka||'')}" placeholder="np. 302107_2.0004.123"
         oninput="meta('dzialka',this.value)" onkeydown="if(event.key==='Enter')findId()"></label>
     <button class="btn sec" onclick="findId()">Sprawdź działkę w ULDK</button>
@@ -3264,12 +3554,13 @@ function startWybor(){
     <div class="tryby">
       <button class="tryb" onclick="wybierzTryb('screening')">
         <b>Szybki screening</b>
-        <span>${nCore} pytań przed decyzją: wady prawne i środowiskowe, dojazd, przeznaczenie w planie, media
-          i cena na tle rynku. Jeden prompt dla wtyczki, jedno wklejenie odpowiedzi, werdykt w kilka minut.</span>
+        <span>${nCore} pytań przed decyzją: ${typNier()==='mieszkanie'?'prawo do lokalu, księga z ogłoszenia, technologia i piętro, powódź, sąsiedztwo'
+          :'wady prawne i środowiskowe, dojazd, przeznaczenie w planie, media'} i cena na tle rynku.
+          Jedno kliknięcie zleca research Claude Code, werdykt po powrocie wyników.</span>
       </button>
       <button class="tryb" onclick="wybierzTryb('pelny')">
         <b>Pełny audyt</b>
-        <span>Wszystkie ${nAll} pytań. Dochodzi stan techniczny z oględzin, pełna analiza księgi wieczystej
+        <span>Wszystkie ${nAll} pytań. Dochodzi stan techniczny z oględzin, pełna analiza księgi wieczystej${typNier()==='mieszkanie'?', dokumenty wspólnoty':''}
           i pogłębienia potrzebne do wyceny wad i negocjacji.</span>
       </button>
     </div>
@@ -3280,21 +3571,29 @@ function startScreening(){
   const pr=promptScreening();
   return `<div class="card pcard">
     <h2>Szybki screening</h2>
-    <p class="lead">Jeden obieg zamiast pytania po pytaniu: kopiujesz prompt, wklejasz go do wtyczki Claude w przeglądarce,
-      a jej odpowiedź wklejasz tutaj. Aplikacja wypełni pola, zapali flagi i pokaże werdykt.</p>
-    <div class="krok"><span class="nr">1</span><h3>Zlecenie dla wtyczki</h3></div>
-    <p class="lead" style="margin-bottom:9px">${nZad} zadań: ogłoszenie, działka w ULDK, plan miejscowy albo WZ, powódź, osuwiska,
-      ochrona przyrody, droga, media i ceny transakcyjne. Wtyczka czyta ogłoszenie tak, jak ty je widzisz,
-      więc omija blokady botów na portalach.</p>
-    ${!S.meta.otodom?`<div class="msg info" style="margin:0 0 9px">Bez linku do ogłoszenia wtyczka pominie krok z ogłoszeniem
+    <p class="lead">Jedno kliknięcie zleca cały research Claude Code: otwiera się nowa rozmowa w zakładce Code z gotowym zleceniem,
+      podagenci sprawdzają ogłoszenie i rejestry, a wyniki wracają na tę stronę same, po odświeżeniu.</p>
+    <div class="krok"><span class="nr">1</span><h3>Zleć research</h3></div>
+    <p class="lead" style="margin-bottom:9px">${nZad} zadań: ogłoszenie, ${typNier()==='mieszkanie'
+      ?'prawo do lokalu i budynek, księga z ogłoszenia, powódź i osuwiska, sąsiedztwo i ceny transakcyjne'
+      :'działka w ULDK, plan miejscowy albo WZ, powódź, osuwiska, ochrona przyrody, droga, media i ceny transakcyjne'}.</p>
+    ${!S.meta.otodom?`<div class="msg info" style="margin:0 0 9px">Bez linku do ogłoszenia research pominie krok z ogłoszeniem
       i część pól zostanie pusta. Wklej link wyżej, jeśli go masz.</div>`:''}
-    <button class="btn wide" onclick="copyText(promptScreening(),this)">Kopiuj prompt startowy</button>
-    <details class="hlp" style="margin-top:6px"><summary>Podejrzyj prompt</summary>
-      <div class="pbox"><pre>${esc(pr)}</pre></div></details>
-    <div class="krok"><span class="nr">2</span><h3>Wklej odpowiedź wtyczki</h3></div>
-    <textarea id="scrText" style="min-height:110px" placeholder="Wklej całą odpowiedź wtyczki, razem z blokiem „Dane z ogłoszenia”. Rozpoznam odpowiedzi, notatki i dane oferty."></textarea>
-    <button class="btn wide" onclick="importScreening()">Wczytaj i pokaż werdykt</button>
+    <button class="btn wide" onclick="zlecCode('screening')">Zleć research w Claude Code</button>
+    ${codeUwaga()}
+    <details class="hlp" style="margin-top:6px"><summary>Wolisz wtyczkę Claude w Chrome? Kopiuj prompt i wklej odpowiedź</summary>
+      <div class="help">
+        <button class="btn wide sec" onclick="copyText(promptScreening(),this)">Kopiuj prompt startowy</button>
+        <details class="hlp" style="margin-top:6px"><summary>Podejrzyj prompt</summary>
+          <div class="pbox"><pre>${esc(pr)}</pre></div></details>
+        <textarea id="scrText" style="min-height:110px;margin-top:8px" placeholder="Wklej całą odpowiedź wtyczki, razem z blokiem „Dane z ogłoszenia”. Rozpoznam odpowiedzi, notatki i dane oferty."></textarea>
+        <button class="btn wide" onclick="importScreening()">Wczytaj i pokaż werdykt</button>
+      </div></details>
     <div id="scrMsg">${SCRMSG}</div>
+    <div class="krok"><span class="nr">2</span><h3>Wyniki wracają same</h3></div>
+    <p class="lead" style="margin-bottom:9px">Gdy rozmowa w Code skończy, odśwież tę stronę. Wyniki wczytają się do audytu,
+      a tu pojawi się ich podsumowanie. Kolejne zlecenie dopisuje odpowiedzi, nie kasuje poprzednich.</p>
+    ${wynikiCard()}
     <div class="krok"><span class="nr">3</span><h3>Werdykt i decyzja</h3></div>
     ${werdyktKarta()}
   </div>`;
@@ -3311,17 +3610,24 @@ function startPelny(){
     ${zeScr?`<p class="lead">Poszerzony ze screeningu ${new Date(S.decyzja.ts).toLocaleDateString('pl-PL')}. Odpowiedzi, notatki,
       flagi i wyceny ze screeningu zostały. Doszły pytania zaawansowane: sprawdzone ${advSpr} z ${adv.length}.
       <a href="#" style="color:#7dabf8" onclick="go('raport','screening');return false">Zobacz werdykt ze screeningu</a></p>`
-      :`<p class="lead">Wszystkie ${allChecks().filter(nie).length} punktów. Research w rejestrach zrobi wtyczka,
+      :`<p class="lead">Wszystkie ${allChecks().filter(nie).length} punktów. Research w rejestrach zrobi Claude Code,
       oględziny i księgę wieczystą robisz sam, z checklistą i gotowymi promptami.</p>`}
     <div class="krok"><span class="nr">1</span><h3>Research w rejestrach</h3></div>
-    <p class="lead" style="margin-bottom:9px">Zbiera wszystkie zadania sprawdzane w rejestrach w jeden prompt,
-      od krytycznych w górę. Wariant „co zostało” pomija punkty, które masz już sprawdzone, więc nie płacisz drugi raz za to samo.
-      To długa sesja wtyczki, więc jeśli chcesz ją rozłożyć, kopiuj prompty sekcjami.</p>
+    <p class="lead" style="margin-bottom:9px">Jedno kliknięcie zleca Claude Code wszystkie zadania sprawdzane w rejestrach,
+      od krytycznych w górę. Wariant „co zostało” pomija punkty, które masz już sprawdzone. Wyniki wracają na tę stronę po odświeżeniu.
+      Pojedynczą sekcję zlecisz z karty na górze tej sekcji.</p>
     <div class="row">
-      <button class="btn sec" onclick="copyAllPrompt(true, this)">Kopiuj prompt: co zostało (${zost})</button>
-      <button class="btn sec" onclick="copyAllPrompt(false, this)">Kopiuj prompt: wszystko (${wszystkie})</button>
+      <button class="btn" onclick="zlecCode('braki')">Zleć w Claude Code: co zostało (${zost})</button>
+      <button class="btn sec" onclick="zlecCode('wszystko')">Zleć wszystko (${wszystkie})</button>
     </div>
-    <button class="btn wide" style="margin-top:9px" onclick="togglePaste(true)">Wklej odpowiedź wtyczki</button>
+    ${codeUwaga()}
+    <div style="margin-top:9px">${wynikiCard()}</div>
+    <details class="hlp" style="margin-top:6px"><summary>Wolisz wtyczkę Claude w Chrome? Kopiuj prompt i wklej odpowiedź</summary>
+      <div class="help"><div class="row">
+        <button class="btn sec" onclick="copyAllPrompt(true, this)">Kopiuj prompt: co zostało (${zost})</button>
+        <button class="btn sec" onclick="copyAllPrompt(false, this)">Kopiuj prompt: wszystko (${wszystkie})</button>
+      </div>
+      <button class="btn wide sec" style="margin-top:9px" onclick="togglePaste(true)">Wklej odpowiedź wtyczki</button></div></details>
     <div class="krok"><span class="nr">2</span><h3>Oględziny: Budynek i Wnętrze</h3></div>
     <p class="lead" style="margin-bottom:9px">Checklista na wizytę z polami na to, co zobaczysz, i promptem do wyceny
       znalezionych usterek w cenach regionu. Sprawdzone ${wizSpr} z ${wiz.length}.</p>
@@ -3374,24 +3680,24 @@ function startMapa(){
 function startOferta(){
   return `  <div class="card">
     <h2>Dane oferty</h2>
-    <p class="lead">${S.tryb==='screening'?'Wtyczka uzupełni je z ogłoszenia, a ty możesz je poprawić. ':''}Potrzebne do sekcji Cena, do promptów i do pisma negocjacyjnego.</p>
+    <p class="lead">${S.tryb==='screening'?'Research uzupełni je z ogłoszenia, a ty możesz je poprawić. ':''}Potrzebne do sekcji Cena, do zleceń i do pisma negocjacyjnego.</p>
     ${S.tryb==='pelny'?spojnoscHtml():''}
     <div class="row">
       <label class="f"><span>Cena ofertowa (zł)</span>
         <input type="number" value="${esc(S.meta.cena)}" oninput="meta('cena',this.value)">${wOgl('cena')}</label>
-      <label class="f"><span>Powierzchnia domu (m²)</span>
+      <label class="f"><span>Powierzchnia ${nazwaLokalu()} (m²)</span>
         <input type="number" value="${esc(S.meta.powDom)}" oninput="meta('powDom',this.value)">${wOgl('powDom')}</label>
     </div>
     <div class="row">
-      <label class="f"><span>Powierzchnia działki (m²)</span>
-        <input type="number" value="${esc(S.meta.powDzialka)}" oninput="meta('powDzialka',this.value)">${wOgl('powDzialka')}</label>
+      ${typNier()==='dom'?`<label class="f"><span>Powierzchnia działki (m²)</span>
+        <input type="number" value="${esc(S.meta.powDzialka)}" oninput="meta('powDzialka',this.value)">${wOgl('powDzialka')}</label>`:''}
       <label class="f"><span>Rok budowy</span>
         <input type="number" value="${esc(S.meta.rok)}" oninput="meta('rok',this.value)">${wOgl('rok')}</label>
     </div>
-    <label class="f"><span>Średnia cena transakcyjna w okolicy (zł za m² pow. domu)</span>
+    <label class="f"><span>Średnia cena transakcyjna w okolicy (zł za m² pow. ${nazwaLokalu()})</span>
       <input type="number" value="${esc(S.meta.rynekM2||'')}" placeholder="sprawdź w Rejestrze Cen Nieruchomości"
         oninput="meta('rynekM2',this.value)"></label>
-    ${S.meta.cena&&S.meta.powDom?`<div class="msg info">Cena za m² powierzchni domu: <b>${zl(S.meta.cena/S.meta.powDom)}/m²</b>.</div>`:''}
+    ${S.meta.cena&&S.meta.powDom?`<div class="msg info">Cena za m² powierzchni ${nazwaLokalu()}: <b>${zl(S.meta.cena/S.meta.powDom)}/m²</b>.</div>`:''}
     <label class="f"><span>Notatki własne</span>
       <textarea oninput="meta('opis',this.value)" placeholder="Pierwsze wrażenie, na co zwrócić uwagę przy drugich oględzinach…">${esc(S.meta.opis)}</textarea></label>
   </div>`;
@@ -3410,9 +3716,8 @@ function startLista(){
     </div>
     <p class="lead" style="margin-top:8px">Kartę w Notion zakładasz raz, całością. Potem kopiujesz same zmiany
       i podmieniasz w Notion bloki o tych samych kodach, żeby nie stracić uwag dopisanych ręcznie.</p>
-    <div class="msg info" style="margin-top:14px">Pytania, które da się sprawdzić w rejestrach online,
-      mają gotowe prompty dla wtyczki Claude w Chrome. Znajdziesz je <b>na górze każdej sekcji</b>
-      razem z przyciskiem kopiowania.</div>
+    <div class="msg info" style="margin-top:14px">Pytania, które da się sprawdzić w rejestrach online, zlecasz Claude Code
+      przyciskiem <b>na górze każdej sekcji</b>. Tam też są prompty dla wtyczki Chrome, gdybyś wolał tę drogę.</div>
     <h3>Po powrocie — wczytaj wyniki</h3>
     <div class="row">
       <button class="btn" onclick="togglePaste(true)">Wklej wyniki</button>
@@ -3439,8 +3744,8 @@ function dopisekWtyczki(){
 function usunDopisek(){delete S.imp;save();render();}
 function startWtyczka(){
   return `  <div class="card tight">
-    <h3>Wtyczka przerywa i pyta o zgodę? Ustaw ją raz</h3>
-    <div class="help" style="margin-top:0">
+    <details class="hlp"><summary>Używasz jeszcze wtyczki Claude w Chrome? Ustaw ją raz</summary>
+    <div class="help" style="margin-top:8px">
       <b>1. Tryb pracy.</b> W panelu wtyczki, u dołu pola do wpisywania, jest lista rozwijana z trybem —
       domyślnie „Ask before acting”. Przełącz na automatyczne zatwierdzanie. Przy zadaniach czysto odczytowych to bezpieczne.
       <br><br><b>2. Zaufane strony.</b> Wtyczka pyta osobno o każdą nową domenę. Zatwierdź raz poniższe:
@@ -3450,7 +3755,7 @@ function startWtyczka(){
       nie przedstawiaj planu do akceptacji, przy przeszkodzie nie przerywaj. To nie zastąpi ustawienia trybu, ale zmniejsza liczbę zatrzymań.
       <br><br><b>4. Bannery z cookies i regulaminem.</b> Prompt ma teraz wprost moją zgodę na zaklikanie bannera, który zasłania mapę —
       to jedyny wyjątek od reguły „tylko odczyt”. Reszta (logowanie, wysyłanie formularzy, zapis czegokolwiek) zostaje zabroniona.
-    </div>
+    </div></details>
   </div>`;
 }
 function startJak(){
@@ -3464,6 +3769,10 @@ function startJak(){
       <br><br><b>Podział pracy:</b> część pytań dotyczy danych, które zwykle znajdziesz w płatnym raporcie o terenie
       (rzędu 100–300 zł). Reszta to księga wieczysta, stan budynku i rozmowy — tego żaden raport za ciebie nie zrobi.
       Zestawienie obu zakresów znajdziesz w Raporcie.
+      <br><br><b>Research w Claude Code:</b> przycisk „Zleć” otwiera nową rozmowę w zakładce Code ze zleceniem w środku. Rozmowa
+      uruchamia podagentów, którzy czytają ogłoszenie i rejestry (ULDK, ewidencja, plany, GDOŚ, osuwiska, a przez przeglądarkę
+      powódź i ceny), i zapisuje wyniki w pliku dane/wyniki-widok.js obok tej strony. Po odświeżeniu strona wczytuje je sama.
+      Działa z pliku otwartego z dysku, bo tylko wtedy strona wie, gdzie leży projekt.
       <br><br><b>Kolejność, którą polecam:</b> najpierw Księga i Plan zdalnie, bo tam siedzą wady, przez które nie warto nawet jechać.
       <br><br>Dane zapisują się w przeglądarce automatycznie. Przyciskiem „Zapisz” wyeksportujesz plik, żeby przenieść audyt
       na inne urządzenie albo porównać kilka nieruchomości.
@@ -3861,17 +4170,17 @@ function matchDef(d,tg){
 /* ============================================================
    EKSPORT DO TERENU
    ============================================================ */
-const FIELD_ORDER=['m4','m4b','m1','m5','m6','m8','m7','m9','m3','m2'];
+const FIELD_ORDER=['m4','m4b','m10','m1','m5','m6','m8','m7','m9','m3','m2'];
 function fieldChecks(){
   const ord=FIELD_ORDER.map(id=>M.find(m=>m.id===id)).filter(Boolean);
   M.forEach(m=>{if(ord.indexOf(m)<0)ord.push(m);});
-  return ord.flatMap(m=>m.checks.filter(c=>(c.src==='wlasne'||c.mode==='field')&&c.type!=='info')
+  return ord.filter(dlaTypu).flatMap(m=>m.checks.filter(c=>dlaTypu(c)&&(c.src==='wlasne'||c.mode==='field')&&c.type!=='info')
     .map(c=>({...c,mname:m.name})));
 }
 const SEC={m4:'Budynek — oglądasz i pytasz',m4b:'Wnętrze — oglądasz',m1:'Działka — oglądasz',
   m5:'Media — pytasz właściciela',m6:'Dojazd — oglądasz i pytasz',m8:'Okolica — pytasz sąsiadów',
   m7:'Środowisko — pytasz',m9:'Cena — pytania na koniec rozmowy',m3:'Plan zabudowy — do sprawdzenia w domu',
-  m2:'Księga wieczysta — do sprawdzenia w domu'};
+  m2:'Księga wieczysta — do sprawdzenia w domu',m10:'Blok i wspólnota — pytasz sprzedającego i zarządcę'};
 function secName(mname){const m=M.find(x=>x.name===mname);return (m&&SEC[m.id])||mname;}
 function dl(name,content,mime){
   const b=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
@@ -5734,8 +6043,8 @@ Z poważaniem`;
     ${Object.keys(S.n).filter(k=>S.n[k]).length?`<h2>Notatki ze sprawdzeń</h2>
       <p style="font-size:12.5px;color:#555">Pełny zapis tego, co ustaliłeś przy każdym punkcie, razem ze źródłem i datą odczytu.
       To ten sam tekst, który trafia na kartę w Notion.</p>
-      ${M.map(m=>{
-        const ks=m.checks.filter(c=>S.n[c.id]);
+      ${M.filter(dlaTypu).map(m=>{
+        const ks=m.checks.filter(c=>dlaTypu(c)&&S.n[c.id]);
         if(!ks.length)return '';
         return `<h3 style="font-size:13px;margin:14px 0 4px">${esc(m.name)}</h3>`+ks.map(c=>{
           const zn=S.s&&S.s[c.id]?S.s[c.id]:null;
