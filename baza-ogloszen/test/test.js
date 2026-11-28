@@ -28,6 +28,8 @@ const baza = () => JSON.parse(fs.readFileSync(path.join(DANE, 'baza.json'), 'utf
   .forEach(([we, wy]) => sprawdz(B.parseLiczba(we) === wy, 'parseLiczba(' + JSON.stringify(we) + ') = ' + wy + ', jest ' + B.parseLiczba(we)));
 sprawdz(B.normUrl('https://www.otodom.pl/pl/oferta/dom-ID4Dlb7/?utm_source=x#galeria') === 'otodom.pl/pl/oferta/dom-ID4Dlb7', 'normUrl usuwa parametry, kotwicę i ukośnik');
 sprawdz(B.normUrl('https://m.facebook.com/permalink.php?story_fbid=123&id=9&ref=abc') === 'facebook.com/permalink.php?story_fbid=123&id=9', 'normUrl zostawia story_fbid i id na Facebooku');
+sprawdz(B.normUrl('https://emhome.pl/details.php?id=566424&utm_source=x') === 'emhome.pl/details.php?id=566424', 'normUrl zostawia numer oferty w parametrze na stronie biura');
+sprawdz(B.normUrl('https://emhome.pl/details.php?id=1') !== B.normUrl('https://emhome.pl/details.php?id=2'), 'różne oferty z jednego details.php nie sklejają się');
 sprawdz(B.idOgloszenia('https://www.otodom.pl/pl/oferta/inny-tytul-ID4Dlb7') === 'otodom:4Dlb7', 'id Otodom z końcówki adresu');
 sprawdz(B.idOgloszenia('https://www.olx.pl/d/oferta/dom-kornik-CID3-IDabc123.html') === 'olx:abc123', 'id OLX');
 sprawdz(B.idOgloszenia('https://www.facebook.com/groups/111/posts/222/') === 'fb:222', 'id posta w grupie FB');

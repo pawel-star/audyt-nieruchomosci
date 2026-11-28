@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const WERSJA = '1.3';
+const WERSJA = '1.4';
 const KATALOG = process.env.BAZA_DANE || path.join(__dirname, 'dane');
 const PLIK = path.join(KATALOG, 'baza.json');
 const WIDOK = path.join(KATALOG, 'baza-widok.js');
@@ -116,9 +116,14 @@ function normUrl(u) {
   if (/facebook\.com$/.test(host)) {
     const k = ['story_fbid', 'id', 'fbid', 'v'].filter(n => x.searchParams.get(n)).map(n => n + '=' + x.searchParams.get(n));
     if (k.length) reszta = '?' + k.join('&');
+  } else if (!idOgloszenia(u)) {
+    // strony biur często trzymają numer oferty w parametrze (details.php?id=…): bez niego różne oferty sklejały się w jedną
+    const k = [...x.searchParams.keys()].filter(n => !SMIECI_URL.test(n)).sort().map(n => n + '=' + x.searchParams.get(n));
+    if (k.length) reszta = '?' + k.join('&');
   }
   return host + x.pathname.replace(/\/+$/, '') + reszta;
 }
+const SMIECI_URL = /^(utm_.*|fbclid|gclid|gbraid|wbraid|msclkid|yclid|mc_.*|_ga|_gl|ref|ref_.*|referrer|source|src|from|campaign|share|s|sessionid|sid|phpsessid|lang|sort|order|page|strona)$/i;
 function idOgloszenia(u) {
   let x;
   try { x = new URL(String(u).trim()); } catch (e) { return null; }

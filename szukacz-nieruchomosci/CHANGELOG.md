@@ -2,6 +2,13 @@
 
 Dwa numery wersji: aplikacja (`APP.ver` w `index.html`, widoczny w nagłówku) i wtyczka (`version` w `wtyczka/manifest.json`, widoczny w okienku i w skanerze). Podbijaj przy każdej zmianie funkcjonalnej.
 
+## Baza ogłoszeń 1.4 · lista znalezionych 1.3 · 2026-11-28: numer oferty w parametrze adresu
+- `normUrl()` w `baza.js` zostawiała parametry adresu tylko na Facebooku. Strony biur, które trzymają numer oferty w parametrze (EMHOME: `details.php?id=…`), dawały wszystkie ten sam klucz, więc każda nowa oferta z takiej strony była brana za znaną i wpadała do jednego wpisu jako „zmiana ceny”. Przy szukaniu mieszkań 28.11 pięć ofert EMHOME poszło do pominiętych, a Z59 (Plewiska, Tęczowa) dostał w historii ceny dwóch innych mieszkań.
+- Teraz poza Facebookiem parametry zostają (posortowane), oprócz śledzących i technicznych (`utm_*`, `fbclid`, `gclid`, `ref`, `sort`, `page` i podobne, lista `SMIECI_URL`). Adresy z rozpoznanym numerem ogłoszenia (Otodom, OLX, Gratka, Morizon, nieruchomosci-online) nadal tracą wszystkie parametry. Ta sama funkcja liczy klucz w bazie ogłoszeń i na liście znalezionych.
+- `znalezione.js` eksportuje `zapisz()` (z kopią przed zapisem), żeby poprawki danych szły tą samą drogą.
+- Dane: Z59 bez obcych cen (zostaje 599 000 zł z 18.11), pięć pominiętych ofert EMHOME dopisanych jako Z169–Z173. W bazie ogłoszeń nie było sklejonych wpisów.
+- Sprawdzone: `node baza-ogloszen/test/test.js` (106 sprawdzeń, w tym dwa nowe dla `details.php?id=`), `node szukacz-nieruchomosci/test/ocena.js`.
+
 ## Aplikacja 1.10 · lista znalezionych 1.2 · 2026-11-23: bez abyhom.pl
 - abyhom.pl jest pomijany zawsze, niezależnie od profilu: w zapytaniach Google (`-site:abyhom.pl` ponad 12 domen z profilu) i w prompcie szukania. Serwis przekleja ogłoszenia z OLX, także stare i nieaktualne, i tylko łapie kliknięcia.
 - `znalezione.js usun <Z12 …>` albo `usun --domena <domena>`: usuwa ogłoszenia z listy (przy domenie zdejmuje jej linki, a ogłoszenie bez innych linków znika). Kopia przed zapisem jak zawsze.

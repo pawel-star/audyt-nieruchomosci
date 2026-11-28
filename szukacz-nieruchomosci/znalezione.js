@@ -257,4 +257,4 @@ function main(argv) {
 if (require.main === module) {
   try { const r = main(process.argv.slice(2)); console.log(r.tekst); process.exitCode = r.kod; }
   catch (e) { console.error('BŁĄD: ' + e.message); process.exitCode = 1; }
-} else module.exports = { main, dodaj, rekord, wczytaj, usun, ZABLOKOWANE };
+} else module.exports = { main, dodaj, rekord, wczytaj, zapisz, usun, ZABLOKOWANE };
