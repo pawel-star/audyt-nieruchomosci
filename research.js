@@ -181,7 +181,10 @@ function start(arg){
     if(process.env.AUDYT_BEZ_RCN)rcnInfo='pominięte (AUDYT_BEZ_RCN)';
     else if(z.dzialka.lat==null||z.dzialka.lon==null)rcnInfo='brak współrzędnych w zleceniu, ceny zbierze podagent z pytania c_rcn';
     else{
-      const warstwa=z.typ==='mieszkanie'?'lokale':'budynki';
+      /* dom sprzedawany jako wyodrębniony lokal (bliźniak, szeregowiec, dom z dwoma lokalami) rejestr trzyma
+         w warstwie lokali, nie budynków: w Czapurach (29.11.2026) budynki dały 0 porównywalnych, lokale 41 */
+      const lokal=z.typ==='mieszkanie'||z.odpowiedzi.kw_forma==='lokal'||z.fakty.some(f=>/^Forma własności: Wyodrębniony lokal/i.test(f));
+      const warstwa=lokal?'lokale':'budynki';
       try{rcn=rcnAnaliza(z,t,rcnPobierz(+z.dzialka.lat,+z.dzialka.lon,warstwa),warstwa);
         fs.writeFileSync(path.join(dir,'rcn.json'),JSON.stringify(rcn,null,1));
         rcnInfo=`${rcn.wszystkich} rekordów, ${rcn.porown.n} porównywalnych transakcji (do ${rcn.promien} m), mediana ${rcn.porown.med||'—'} zł/m²`;}
