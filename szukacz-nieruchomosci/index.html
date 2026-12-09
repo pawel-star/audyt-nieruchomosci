@@ -168,7 +168,7 @@ details.card>summary .tryb+.n{margin-left:0}
 .footer-actions{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 0}
 
 /* ---------- Oferty (baza ogłoszeń) i Znalezione ---------- */
-:root{--st-nowe:#2f7fd1;--st-analiza:#0f8f84;--st-kontakt:#d9741a;--st-wizja:#7c5cd6;--st-zainteresowany:#1f9d6b;--st-nieaktualne:#8a6d5a;--st-niezainteresowany:var(--muted);--n-waham:#c47f12;--n-sprawdzic:#2f7fd1;--n-raport:#0f8f84}
+:root{--st-nowe:#2f7fd1;--st-analiza:#0f8f84;--st-kontakt:#d9741a;--st-wizja:#7c5cd6;--st-zainteresowany:#1f9d6b;--st-przemyslenie:#c2497e;--st-nieaktualne:#8a6d5a;--st-niezainteresowany:var(--muted);--n-waham:#c47f12;--n-sprawdzic:#2f7fd1;--n-raport:#0f8f84}
 .bz,.zn{max-width:960px;margin:0 auto;padding:20px 16px 80px}
 .bz-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .bz-hd .t{font-weight:700;font-size:17px;margin-right:auto}
@@ -206,9 +206,9 @@ a.btn.primary{color:var(--accent-ink)}
 .bzk .zm.gora{color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent)}
 .bzk .zmien{font-size:12px;font-weight:600;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:1px 7px}
 .bzk .zmien:hover{color:var(--ink);border-color:var(--accent)}
-.bzk .loc{margin-top:4px}
+.bzk .loc{margin-top:4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}
 .bzk .par,.bzk .meta{color:var(--muted);font-size:13px}
-.bzk .lk{margin:4px 0;display:flex;gap:10px;flex-wrap:wrap;font-size:13px}
+.bzk .lk{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:600}
 .bzk .powod{font-size:13px;margin-top:4px;color:var(--warn)}
 .bzk .notes{margin-top:8px;display:grid;gap:6px}
 .bzk .nb{--k:var(--muted);border-radius:8px;padding:7px 10px 7px 11px;font-size:14px;background:color-mix(in srgb,var(--k) 10%,var(--card));border-left:3px solid var(--k)}
@@ -759,7 +759,7 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
 (function(){
 const f=document.getElementById('f');
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const APP={nazwa:'Szukacz nieruchomości',ver:'1.10'};
+const APP={nazwa:'Szukacz nieruchomości',ver:'1.11'};
 $('#ver').textContent='v'+APP.ver;
 const LS_CUR='szukacz.current', LS_PROF='szukacz.profiles', LS_THEME='szukacz.theme';
 /* serwisy pomijane zawsze, niezależnie od profilu: abyhom.pl przekleja stare ogłoszenia z OLX i łapie kliknięcia (ta sama lista co ZABLOKOWANE w znalezione.js) */
@@ -1057,7 +1057,7 @@ const pamiec={get(k,d){try{return localStorage.getItem(k)||d;}catch(e){return d;
 
 /* ---------- oferty = baza ogłoszeń (../baza-ogloszen/dane/baza-widok.js) ---------- */
 const BZ=window.BAZA||null, BZL=BZ&&Array.isArray(BZ.ogloszenia)?BZ.ogloszenia:[];
-const BZ_ST=window.BAZA_STATUSY||[['nowe','Nowe'],['analiza','Analiza wstępna'],['kontakt','Do kontaktu'],['wizja','Wizja lokalna'],['zainteresowany','Zainteresowany'],['nieaktualne','Nieaktualne'],['niezainteresowany','Niezainteresowany']];
+const BZ_ST=window.BAZA_STATUSY||[['nowe','Nowe'],['analiza','Analiza wstępna'],['kontakt','Do kontaktu'],['wizja','Wizja lokalna'],['zainteresowany','Zainteresowany'],['przemyslenie','Do przemyślenia'],['nieaktualne','Nieaktualne'],['niezainteresowany','Niezainteresowany']];
 const BZ_RODZ=window.BAZA_RODZAJE||[['waham','Wątpliwości'],['sprawdzic','Do sprawdzenia'],['raport','Raporty i pliki'],['notatka','Notatki']];
 const bzKolor=k=>'var(--st-'+(BZ_ST.some(s=>s[0]===k)?k:'niezainteresowany')+')';
 const bzEtyk=k=>(BZ_ST.find(s=>s[0]===k)||[k,k])[1];
@@ -1115,11 +1115,11 @@ function bzKarta(o){
     '<a class="zmien" href="'+escH(doClaude(kto+'zmień status na '))+'">Zmień status</a>'+
     '<a class="zmien" href="'+escH(doClaude(kto+'dodaj notatkę: '))+'">Dodaj notatkę</a>'+
     '<span class="cena">'+escH(zlH(o.cena))+zm+'</span></div>'+
-    '<div class="loc"><b>'+escH(o.miejscowosc||'miejscowość nieznana')+'</b>'+gm+(o.ulica?' · '+(/^(os|al|pl)\.?\s/i.test(o.ulica)?'':'ul. ')+escH(o.ulica.replace(/^ul\.?\s*/i,'')):'')+'</div>'+
+    // linki do ogłoszeń zaraz przy miejscowości i ulicy, nie pod notatkami
+    '<div class="loc"><span><b>'+escH(o.miejscowosc||'miejscowość nieznana')+'</b>'+gm+(o.ulica?' · '+(/^(os|al|pl)\.?\s/i.test(o.ulica)?'':'ul. ')+escH(o.ulica.replace(/^ul\.?\s*/i,'')):'')+'</span>'+(linki?'<span class="lk">'+linki+'</span>':'')+'</div>'+
     (par?'<div class="par">'+par+'</div>':'')+
     (st&&st.powod?'<div class="powod">'+(o.status==='niezainteresowany'?'Powód: ':'Uwaga: ')+escH(st.powod)+'</div>':'')+
     (notatki?'<div class="notes">'+notatki+'</div>':'')+
-    '<div class="lk">'+linki+'</div>'+
     '<div class="meta">dodane '+escH(o.dodano)+' · zgłaszane '+(o.widziane||[]).length+'× · ostatnio '+escH(ostatni(o.widziane)||o.dodano)+'</div>'+
     hist+'</article>';
 }

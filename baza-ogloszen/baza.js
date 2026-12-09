@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const WERSJA = '1.4';
+const WERSJA = '1.5';
 const KATALOG = process.env.BAZA_DANE || path.join(__dirname, 'dane');
 const PLIK = path.join(KATALOG, 'baza.json');
 const WIDOK = path.join(KATALOG, 'baza-widok.js');
@@ -34,6 +34,7 @@ const STATUSY = [
   ['kontakt', 'Do kontaktu', 'zadzwonić do sprzedającego, dopytać, umówić oględziny'],
   ['wizja', 'Wizja lokalna', 'oględziny umówione albo odbyte'],
   ['zainteresowany', 'Zainteresowany', 'krótka lista'],
+  ['przemyslenie', 'Do przemyślenia', 'nie odpada, ale wstrzymane, dopóki czegoś nie rozważę'],
   ['nieaktualne', 'Nieaktualne', 'ogłoszenie zniknęło: sprzedane albo zdjęte'],
   ['niezainteresowany', 'Niezainteresowany', 'odpada; zapisz powód, żeby nie wracać'],
 ];
@@ -57,6 +58,8 @@ const ALIASY = {
   'skontaktowac sie z klientem': 'kontakt', 'skontaktowac sie ze sprzedajacym': 'kontakt', 'zadzwonic': 'kontakt',
   'wizja': 'wizja', 'wizja lokalna': 'wizja', 'ogledziny': 'wizja',
   'zainteresowany': 'zainteresowany', 'krotka lista': 'zainteresowany',
+  'przemyslenie': 'przemyslenie', 'do przemyslenia': 'przemyslenie', 'przemyslec': 'przemyslenie',
+  'do namyslu': 'przemyslenie', 'do zastanowienia': 'przemyslenie', 'zastanawiam sie': 'przemyslenie',
   'niezainteresowany': 'niezainteresowany', 'nie zainteresowany': 'niezainteresowany',
   'odpada': 'niezainteresowany', 'odrzucone': 'niezainteresowany', 'odrzucam': 'niezainteresowany',
   'nieaktualne': 'nieaktualne', 'nieaktualna': 'nieaktualne', 'nieaktualny': 'nieaktualne', 'nieaktualne ogloszenie': 'nieaktualne',

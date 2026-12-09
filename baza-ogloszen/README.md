@@ -26,14 +26,15 @@ Przegląd całej bazy: otwórz `szukacz-nieruchomosci/index.html` dwuklikiem (dz
 | Do kontaktu | zadzwonić do sprzedającego, dopytać, umówić oględziny |
 | Wizja lokalna | oględziny umówione albo odbyte |
 | Zainteresowany | krótka lista |
+| Do przemyślenia | nie odpada, ale wstrzymane, dopóki czegoś nie rozważysz; w uwadze napisz co |
 | Nieaktualne | ogłoszenie zniknęło: dom sprzedany albo zdjęty z rynku |
 | Niezainteresowany | odpada, z powodem |
 
-Działają też słowa potoczne: „zainteresowanie” to „Nowe”, „skontaktować się” to „Do kontaktu”, „odpada” to „Niezainteresowany”, „wizja” to „Wizja lokalna”, „nieaktualna”, „sprzedane” i „zniknęło” to „Nieaktualne”. Nieaktualne i Niezainteresowany nie liczą się do „Aktywnych” i przegląd ich nie sprawdza. Jeśli nieaktualny dom wróci w nowym ogłoszeniu, Claude powie to przy dodawaniu.
+Działają też słowa potoczne: „zainteresowanie” to „Nowe”, „skontaktować się” to „Do kontaktu”, „odpada” to „Niezainteresowany”, „wizja” to „Wizja lokalna”, „do namysłu” i „do zastanowienia” to „Do przemyślenia”, „nieaktualna”, „sprzedane” i „zniknęło” to „Nieaktualne”. Nieaktualne i Niezainteresowany nie liczą się do „Aktywnych” i przegląd ich nie sprawdza. Jeśli nieaktualny dom wróci w nowym ogłoszeniu, Claude powie to przy dodawaniu.
 
 ## Notatki
 
-Notatki widać na karcie ogłoszenia, pod parametrami, w czterech kolorowych ramkach. W nagłówku karty małe znaczki pokazują, ile jest otwartych wątpliwości (⚠) i rzeczy do sprawdzenia (☐) oraz czy jest raport (📄), więc widać to też przy przeglądaniu całej listy.
+Linki do ogłoszenia stoją na karcie zaraz przy miejscowości i ulicy. Notatki widać pod parametrami, w czterech kolorowych ramkach. W nagłówku karty małe znaczki pokazują, ile jest otwartych wątpliwości (⚠) i rzeczy do sprawdzenia (☐) oraz czy jest raport (📄), więc widać to też przy przeglądaniu całej listy.
 
 | Rodzaj | Do czego | Przykład |
 |---|---|---|

@@ -2,6 +2,11 @@
 
 Dwa numery wersji: aplikacja (`APP.ver` w `index.html`, widoczny w nagłówku) i wtyczka (`version` w `wtyczka/manifest.json`, widoczny w okienku i w skanerze). Podbijaj przy każdej zmianie funkcjonalnej.
 
+## Aplikacja 1.11 · baza ogłoszeń 1.5 · 2026-12-09: status „Do przemyślenia” i linki u góry karty
+- Nowy status bazy „Do przemyślenia” (kod `przemyslenie`, kolor malinowy): dom nie odpada, ale stoi, dopóki czegoś nie rozważysz. Liczy się do „Aktywnych” i przegląd zmian go sprawdza, bo zmiana ceny może przesądzić sprawę. Słowa „do namysłu”, „do zastanowienia”, „przemyśleć” też go ustawiają. Na liście statusów stoi za „Zainteresowany”, przed nieaktywnymi.
+- Linki do ogłoszenia (Otodom, OLX i inne) stoją na karcie zaraz przy miejscowości i ulicy, a nie pod notatkami. Przy długich notatkach trzeba było przewijać, żeby otworzyć ogłoszenie.
+- Sprawdzone: `node baza-ogloszen/test/test.js` (110 sprawdzeń, cztery nowe dla statusu), karta na próbnej bazie w przeglądarce, także w szerokości telefonu.
+
 ## Baza ogłoszeń 1.4 · lista znalezionych 1.3 · 2026-11-28: numer oferty w parametrze adresu
 - `normUrl()` w `baza.js` zostawiała parametry adresu tylko na Facebooku. Strony biur, które trzymają numer oferty w parametrze (EMHOME: `details.php?id=…`), dawały wszystkie ten sam klucz, więc każda nowa oferta z takiej strony była brana za znaną i wpadała do jednego wpisu jako „zmiana ceny”. Przy szukaniu mieszkań 28.11 pięć ofert EMHOME poszło do pominiętych, a Z59 (Plewiska, Tęczowa) dostał w historii ceny dwóch innych mieszkań.
 - Teraz poza Facebookiem parametry zostają (posortowane), oprócz śledzących i technicznych (`utm_*`, `fbclid`, `gclid`, `ref`, `sort`, `page` i podobne, lista `SMIECI_URL`). Adresy z rozpoznanym numerem ogłoszenia (Otodom, OLX, Gratka, Morizon, nieruchomosci-online) nadal tracą wszystkie parametry. Ta sama funkcja liczy klucz w bazie ogłoszeń i na liście znalezionych.
