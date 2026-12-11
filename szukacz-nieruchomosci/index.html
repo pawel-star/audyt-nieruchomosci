@@ -129,6 +129,13 @@ kbd{font:12px ui-monospace,monospace;background:var(--chip);padding:1px 5px;bord
 .act p{margin:0;font-size:13px;color:var(--muted);line-height:1.4}
 .act p.szinfo{color:var(--text,inherit);font-weight:500}
 .act p.szinfo.uwaga{color:#b45309}
+.szprof{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg);display:grid;gap:2px;margin-bottom:4px}
+.szprof .lbl{margin-bottom:2px}
+.szprof label{display:flex;align-items:flex-start;gap:8px;font-size:14px;cursor:pointer;padding:2px 0}
+.szprof label.cur{cursor:default}
+.szprof input{width:16px;height:16px;accent-color:var(--accent);margin:2px 0 0;flex:none}
+.szprof small{color:var(--muted);font-size:12px;line-height:1.4}
+.szprof>small{margin-top:4px}
 .views{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
 .views button{border:0;background:transparent;color:var(--muted);border-radius:999px;padding:6px 14px;cursor:pointer;font:inherit;font-weight:500}
 .views button.on{background:var(--accent);color:var(--accent-ink)}
@@ -671,9 +678,10 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
     <div class="pad">
       <div class="ptitle">Co skopiować i gdzie wkleić</div>
       <div class="act">
+        <div class="szprof hidden" id="szukajProfile"></div>
         <button type="button" class="btn primary" id="szukajClaude">Szukaj nowych ogłoszeń z Claude</button>
         <p id="szukajInfo" class="szinfo"></p>
-        <p>Otwiera rozmowę w Claude (zakładka Code). Claude przeszukuje Google, strony biur, zaznaczone źródła i Twoje grupy na Facebooku, zapisuje wszystko na liście znalezionych i pokazuje tylko to, czego jeszcze nie widziałeś. Szuka według tego, co widzisz teraz w formularzu.</p>
+        <p>Otwiera rozmowę w Claude (zakładka Code). Claude przeszukuje Google, strony biur, zaznaczone źródła i Twoje grupy na Facebooku, zapisuje wszystko na liście znalezionych i pokazuje tylko to, czego jeszcze nie widziałeś. Szuka według tego, co widzisz teraz w formularzu, a inne zaznaczone profile bierze w zapisanej wersji.</p>
         <p>Wyniki trafiają do zakładki <a href="#znalezione">Znalezione</a> u góry strony: numer, data znalezienia, profil i link do każdego ogłoszenia.</p>
       </div>
       <div class="act">
@@ -759,7 +767,7 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
 (function(){
 const f=document.getElementById('f');
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const APP={nazwa:'Szukacz nieruchomości',ver:'1.11'};
+const APP={nazwa:'Szukacz nieruchomości',ver:'1.12'};
 $('#ver').textContent='v'+APP.ver;
 const LS_CUR='szukacz.current', LS_PROF='szukacz.profiles', LS_THEME='szukacz.theme';
 /* serwisy pomijane zawsze, niezależnie od profilu: abyhom.pl przekleja stare ogłoszenia z OLX i łapie kliknięcia (ta sama lista co ZABLOKOWANE w znalezione.js) */
@@ -981,40 +989,99 @@ function kv(k,v){
   if(LBL[k])return LBL[k](v);
   return k+': '+v;
 }
-function buildPrompt(s){
+/* części promptu jednego profilu: opis i kryteria (twarde, elastyczne, mile widziane, wymagania wobec ogłoszenia) */
+function czesciProfilu(s){
   s=aktywne(s);
   const typ=LBL.typ(s.typ||'mieszkanie'), trans=s.transakcja==='wynajem'?'do wynajęcia':'do kupienia';
-  const L=[];
   let where=s.miasto?('w: '+s.miasto+(s.promien?' i okolice do '+s.promien+' km':'')):'(lokalizacja nieokreślona)';
   if(s.woj)where+=', woj. '+s.woj;
-  L.push('Szukam dla siebie ogłoszeń: '+typ+' '+trans+', '+where+'.');
-  if(s.dzielnice)L.push('Preferowane miejsca: '+s.dzielnice.join(', ')+'.');
-  if(s.okolica)L.push('Okolica, na której mi zależy: '+s.okolica+'.');
-  if(s.opis)L.push('\nCzego szukam, własnymi słowami:\n'+s.opis);
+  const opis=['Szukam dla siebie ogłoszeń: '+typ+' '+trans+', '+where+'.'];
+  if(s.dzielnice)opis.push('Preferowane miejsca: '+s.dzielnice.join(', ')+'.');
+  if(s.okolica)opis.push('Okolica, na której mi zależy: '+s.okolica+'.');
+  if(s.opis)opis.push('\nCzego szukam, własnymi słowami:\n'+s.opis);
   const hard=[],flex=[],soft=[],luz=new Set(luzneKlucze(s));
   Object.entries(s).forEach(([k,v])=>{if(META.has(k)||k==='dzielnice')return;if(!HARD.has(k)){soft.push(kv(k,v));return;}(luz.has(k)&&k!=='bezRezerwacji'?flex:hard).push(kv(k,v));});
-  if(hard.length)L.push('\nKryteria twarde, muszą być spełnione (ogłoszenie, które ich nie spełnia, pomiń):\n- '+hard.join('\n- '));
-  if(flex.length)L.push('\nKryteria elastyczne, mogą się zmienić (lekkie przekroczenie nie wyklucza ogłoszenia: cena do 15% wyżej, metraż lub działka do 20% poza widełkami, pokoje albo piętro o jeden, rok budowy o 10 lat):\n- '+flex.join('\n- '));
-  if(soft.length)L.push('\nKryteria mile widziane (każde spełnione podnosi ocenę):\n- '+soft.join('\n- '));
   const req=[];
   if(wiekDni(s.wiek))req.push('tylko ogłoszenia dodane w ciągu ostatnich '+wiekDni(s.wiek)+' dni (starsze pomiń, to prawdopodobnie ogłoszenia, które użytkownik już widział)');
   if(s.zdjeciaMin)req.push('minimum '+s.zdjeciaMin+' zdjęć');
   if(s.zPlanem)req.push('z rzutem lub planem');if(s.zTelefonem)req.push('z numerem telefonu');if(s.zAdresem)req.push('z ulicą lub dokładnym adresem');
-  if(req.length)L.push('\nWymagania wobec samego ogłoszenia: '+req.join('; ')+'.');
-  const pom=pomijaneDomeny(s);
+  return {s,opis,hard,flex,soft,req};
+}
+// wProfilu: kryteria jednego z kilku profili; ogłoszenie, które ich nie spełnia, nie odpada, bo może pasować do innego profilu
+function kryteriaTekst(c,wProfilu){
+  const L=[];
+  if(c.hard.length)L.push('\nKryteria twarde, muszą być spełnione ('+(wProfilu?'ogłoszenie, które ich nie spełnia, nie pasuje do tego profilu':'ogłoszenie, które ich nie spełnia, pomiń')+'):\n- '+c.hard.join('\n- '));
+  if(c.flex.length)L.push('\nKryteria elastyczne, mogą się zmienić (lekkie przekroczenie nie wyklucza ogłoszenia: cena do 15% wyżej, metraż lub działka do 20% poza widełkami, pokoje albo piętro o jeden, rok budowy o 10 lat):\n- '+c.flex.join('\n- '));
+  if(c.soft.length)L.push('\nKryteria mile widziane (każde spełnione podnosi ocenę):\n- '+c.soft.join('\n- '));
+  if(c.req.length)L.push('\nWymagania wobec samego ogłoszenia: '+c.req.join('; ')+'.');
+  return L;
+}
+/* gdzie szukać: portale do pominięcia, rodzaje źródeł, znane grupy i biura, adresy startowe.
+   grupy: stany do budowy wyszukiwań; przy jednym profilu sam profil, przy kilku wynik scalDoSzukania() */
+function zrodlaTekst(grupy){
+  const L=[], pom=pomijaneDomeny(grupy[0]).filter(d=>grupy.every(s=>pomijaneDomeny(s).includes(d)));
+  const suma=k=>[...new Set(grupy.flatMap(s=>s[k]||[]))];
+  const miasta=[...new Set(grupy.map(s=>s.miasto).filter(Boolean))];
   L.push('\nGdzie szukać. NIE korzystaj z tych portali i pomiń wyniki, które z nich pochodzą: '+pom.join(', ')+'.');
-  const src=['strony biur nieruchomości z '+(s.miasto||'tego terenu')+' i okolic (sekcje „oferty” na ich własnych stronach)','lokalne portale ogłoszeniowe i gazety z regionu','publiczne grupy i strony na Facebooku z ogłoszeniami nieruchomości z tego terenu','ogłoszenia bezpośrednio od właścicieli (strony typu „bez pośredników”)'];
+  const src=['strony biur nieruchomości z '+(miasta.length?miasta.join(', '):'tego terenu')+' i okolic (sekcje „oferty” na ich własnych stronach)','lokalne portale ogłoszeniowe i gazety z regionu','publiczne grupy i strony na Facebooku z ogłoszeniami nieruchomości z tego terenu','ogłoszenia bezpośrednio od właścicieli (strony typu „bez pośredników”)'];
   const Z={agencje:'przetargi Agencji Mienia Wojskowego (amw.com.pl) i KOWR (Biuletyn Informacji Publicznej KOWR)',spoldzielnie:'przetargi spółdzielni mieszkaniowych na lokale',komornik:'licytacje komornicze (elicytacje.komornik.pl i obwieszczenia)',gmina:'przetargi gmin i Skarbu Państwa (BIP)',deweloper:'strony deweloperów z tego terenu',syndyk:'sprzedaż z masy upadłości przez syndyków',tablice:'lokalne tablice i gazety ogłoszeniowe'};
-  (s.zrodla||[]).forEach(z=>{if(Z[z])src.push(Z[z]);});
+  suma('zrodla').forEach(z=>{if(Z[z])src.push(Z[z]);});
   L.push('Szukaj w tych źródłach:\n- '+src.join('\n- '));
-  if(s.grupyFb)L.push('Grupy na Facebooku, które już znam (sprawdź, co da się tam zobaczyć publicznie):\n- '+s.grupyFb.join('\n- '));
-  if(s.biura)L.push('Strony biur i portali, które już znam (sprawdź je w pierwszej kolejności):\n- '+s.biura.join('\n- '));
-  const starts=buildSearches(s).filter(g=>g.title!=='Facebook').flatMap(g=>g.items).filter(i=>i.tag==='google'||i.tag==='mapa'||i.tag==='moja'||i.tag==='portal').slice(0,14);
+  const fb=suma('grupyFb'), bi=suma('biura');
+  if(fb.length)L.push('Grupy na Facebooku, które już znam (sprawdź, co da się tam zobaczyć publicznie):\n- '+fb.join('\n- '));
+  if(bi.length)L.push('Strony biur i portali, które już znam (sprawdź je w pierwszej kolejności):\n- '+bi.join('\n- '));
+  // do 14 adresów na każdą grupę wyszukiwań, bez powtórzeń między grupami
+  const widziane=new Set(), starts=[];
+  grupy.forEach(s=>{const it=[];
+    buildSearches(s).filter(g=>g.title!=='Facebook').flatMap(g=>g.items).filter(i=>i.tag==='google'||i.tag==='mapa'||i.tag==='moja'||i.tag==='portal')
+      .forEach(i=>{if(!widziane.has(i.u)&&!it.some(x=>x.u===i.u))it.push(i);});
+    it.slice(0,14).forEach(i=>{widziane.add(i.u);starts.push(i);});});
   if(starts.length)L.push('\nZacznij od tych adresów, po kolei (to zapytania z gotowym wykluczeniem portali, nie zmieniaj ich):\n- '+starts.map(i=>i.t+': '+i.u).join('\n- '));
-  L.push('\nJak pracować:\n1. Otwórz każdy adres z listy wyżej. Z wyników Google wybieraj tylko strony biur, lokalne portale i strony prywatne. Jeśli wynik prowadzi do '+pom.slice(0,3).join(', ')+' lub innego wykluczonego portalu, pomiń go bez otwierania.\n2. Na stronie biura wejdź do sekcji oferty i przejrzyj ogłoszenia dla tego terenu. Otwieraj ogłoszenia, nie oceniaj po tytule.\n3. Z każdego pasującego ogłoszenia spisz dane z treści. Nie zgaduj tego, czego w ogłoszeniu nie ma, napisz „brak danych”.\n4. Nie kończ po pierwszej stronie wyników. Sprawdź wszystkie adresy z listy i dopiero wtedy odpowiedz.');
+  return {L,pom};
+}
+const jakPracowac=pom=>'\nJak pracować:\n1. Otwórz każdy adres z listy wyżej. Z wyników Google wybieraj tylko strony biur, lokalne portale i strony prywatne. Jeśli wynik prowadzi do '+pom.slice(0,3).join(', ')+' lub innego wykluczonego portalu, pomiń go bez otwierania.\n2. Na stronie biura wejdź do sekcji oferty i przejrzyj ogłoszenia dla tego terenu. Otwieraj ogłoszenia, nie oceniaj po tytule.\n3. Z każdego pasującego ogłoszenia spisz dane z treści. Nie zgaduj tego, czego w ogłoszeniu nie ma, napisz „brak danych”.\n4. Nie kończ po pierwszej stronie wyników. Sprawdź wszystkie adresy z listy i dopiero wtedy odpowiedz.';
+const ileProfili=n=>n+' '+(n===1?'profil':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'profile':'profili');
+function buildPrompt(s){
+  const c=czesciProfilu(s), z=zrodlaTekst([c.s]), flex=c.flex;
+  const L=[...c.opis,...kryteriaTekst(c),...z.L];
+  L.push(jakPracowac(z.pom));
   L.push('\n(Prompt wygenerowany przez '+APP.nazwa+' v'+APP.ver+', '+new Date().toISOString().slice(0,10)+'.)');
   const prawie=flex.length?'3. Posortuj od najlepiej dopasowanych. Osobno podaj 3–5 ogłoszeń „prawie pasujących”: spełniają wszystkie kryteria twarde, a nie spełniają jednego lub dwóch kryteriów elastycznych. Przy każdym napisz, którego kryterium nie spełnia i o ile (np. cena o 6% wyższa). Kryteriów twardych nie naginaj.':'3. Posortuj od najlepiej dopasowanych. Osobno podaj 3–5 ogłoszeń „prawie pasujących”: spełniają wszystkie kryteria twarde, ale brakuje im jednego lub dwóch kryteriów mile widzianych albo ogłoszenie nie podaje danych, żeby to ustalić. Napisz, czego brakuje. Kryteriów twardych nie naginaj.';
   L.push('\nJak odpowiedzieć:\n1. Podaj ogłoszenia, które spełniają wszystkie kryteria twarde'+(flex.length?' i elastyczne':'')+' i mają działający link. Nie wymyślaj ofert i nie podawaj ogłoszeń, których nie otworzyłeś.\n2. Dla każdego: link, źródło, data ogłoszenia, cena, cena za m², metraż, pokoje, piętro, lokalizacja, co pasuje, czego brakuje lub nie da się ustalić, ocena 0–100.\n'+prawie+'\n4. Na końcu wymień źródła, które sprawdziłeś, i te, do których nie udało się wejść (np. prywatne grupy, strony wymagające logowania).');
+  return L.join('\n');
+}
+/* Kilka profili w jednym szukaniu. Źródła są wspólne, więc wyszukiwania składam z profili o tym samym typie,
+   transakcji i miejscu: dzielnice, rodzaje źródeł, grupy i biura sumuję; słowa wymagane (cudzysłów w Google)
+   i portale do pominięcia biorę tylko te, które mają wszystkie profile tej grupy, żeby żaden profil nie stracił wyników;
+   filtr wieku ogłoszenia biorę najdłuższy, a gdy któryś profil go nie ma, żaden. */
+function scalDoSzukania(lista){
+  const grupy=new Map();
+  lista.forEach(s=>{const k=[s.typ||'mieszkanie',s.transakcja||'kupno',s.miasto||'',s.woj||'',s.promien||0].join('|');if(!grupy.has(k))grupy.set(k,[]);grupy.get(k).push(s);});
+  return [...grupy.values()].map(gr=>{
+    const m=Object.assign({},gr[0]);
+    ['dzielnice','zrodla','grupyFb','biura'].forEach(k=>{const a=[...new Set(gr.flatMap(s=>s[k]||[]))];if(a.length)m[k]=a;else delete m[k];});
+    const must=(gr[0].slowaMusza||[]).filter(x=>gr.every(s=>(s.slowaMusza||[]).includes(x)));if(must.length)m.slowaMusza=must;else delete m.slowaMusza;
+    const efPom=gr.map(s=>s.pomijane||DEFAULT_POMIJANE);m.pomijane=efPom[0].filter(d=>efPom.every(p=>p.includes(d)));
+    const w=gr.map(s=>wiekDni(s.wiek));if(w.some(x=>!x))delete m.wiek;else m.wiek=Math.max(...w);
+    if(!gr.every(s=>s.odkogo===gr[0].odkogo))delete m.odkogo;
+    return m;
+  });
+}
+// lista: [{n:nazwa, s:stan}]; kryteria wspólne raz, potem to, czym profile się różnią
+function buildPromptMulti(lista){
+  const C=lista.map(p=>czesciProfilu(p.s)), K=['opis','hard','flex','soft','req'];
+  const wsp={};K.forEach(k=>{wsp[k]=C[0][k].filter(x=>C.every(c=>c[k].includes(x)));});
+  const L=['Szukam naraz według '+lista.length+' zapisanych profili. Każde źródło otwórz raz i każde ogłoszenie sprawdź według wszystkich profili. Ogłoszenie pasuje, jeśli spełnia kryteria wspólne i wszystkie kryteria twarde co najmniej jednego profilu. Nie musi pasować do wszystkich profili, ale nie łącz kryteriów z różnych profili (np. widełek ceny z jednego i roku budowy z drugiego).'];
+  const wspT=[...wsp.opis,...kryteriaTekst(wsp,false)];
+  if(wspT.length)L.push('\nKRYTERIA WSPÓLNE DLA WSZYSTKICH PROFILI',...wspT);
+  lista.forEach((p,i)=>{const w={};K.forEach(k=>{w[k]=C[i][k].filter(x=>!wsp[k].includes(x));});
+    const t=[...w.opis,...kryteriaTekst(w,true)];
+    L.push('\nPROFIL '+(i+1)+': „'+p.n+'”',...(t.length?t:['Bez kryteriów innych niż wspólne.']));});
+  const z=zrodlaTekst(scalDoSzukania(C.map(c=>c.s))), flex=C.some(c=>c.flex.length);
+  L.push(...z.L);
+  L.push(jakPracowac(z.pom)+'\n5. Każde ogłoszenie sprawdź od razu według wszystkich profili. Nie wracaj do tego samego źródła osobno dla każdego profilu.');
+  L.push('\n(Prompt wygenerowany przez '+APP.nazwa+' v'+APP.ver+', '+new Date().toISOString().slice(0,10)+', '+ileProfili(lista.length)+'.)');
+  L.push('\nJak odpowiedzieć:\n1. Podaj ogłoszenia, które spełniają kryteria wspólne i kryteria twarde'+(flex?' oraz elastyczne':'')+' co najmniej jednego profilu i mają działający link. Nie wymyślaj ofert i nie podawaj ogłoszeń, których nie otworzyłeś.\n2. Dla każdego: link, źródło, data ogłoszenia, cena, cena za m², metraż, pokoje, piętro, lokalizacja, numery profili, do których pasuje (np. „profile: 1, 2”), co pasuje, czego brakuje lub nie da się ustalić, ocena 0–100 według najlepiej pasującego profilu.\n3. Posortuj od najlepiej dopasowanych. Osobno podaj 3–5 ogłoszeń „prawie pasujących”: spełniają kryteria twarde jednego profilu, '+(flex?'a nie spełniają jednego lub dwóch jego kryteriów elastycznych':'ale brakuje im jednego lub dwóch jego kryteriów mile widzianych albo ogłoszenie nie podaje danych, żeby to ustalić')+'. Przy każdym napisz, do którego profilu prawie pasuje, którego kryterium nie spełnia i o ile (np. cena o 6% wyższa). Kryteriów twardych nie naginaj.\n4. Na końcu wymień źródła, które sprawdziłeś, i te, do których nie udało się wejść (np. prywatne grupy, strony wymagające logowania).');
   return L.join('\n');
 }
 
@@ -1030,8 +1097,12 @@ function update(){
 }
 // Pola ukryte dla wybranego typu (np. piętro przy domu) zostają w stanie formularza, ale nie trafiają do oceny ani promptu.
 // Wcześniej piętro z profilu mieszkania odrzucało domy parterowe.
-function aktywne(s){const o={};Object.entries(s).forEach(([k,v])=>{const box=$(`[data-chips="${k}"]`,f);const els=box?[box]:$$(`[name="${k}"]`,f);
-  if(els.length&&els.every(e=>{const h=e.closest('.hidden');return h&&f.contains(h);}))return;o[k]=v;});return o;}
+// Widoczność liczę z typu i transakcji samego profilu (te same reguły co applyVisibility), a nie z klas formularza,
+// bo przy szukaniu kilkoma profilami prompt powstaje też dla profili, których nie ma w formularzu.
+function ukryteDla(el,typ,trans){for(let e=el;e&&e!==f;e=e.parentElement){const d=e.dataset||{};
+  if(d.for&&!d.for.split(' ').includes(typ))return true;if(d.not&&d.not.split(' ').includes(typ))return true;if(d.trans&&d.trans!==trans)return true;}return false;}
+function aktywne(s){const typ=s.typ||'mieszkanie',trans=s.transakcja||'kupno',o={};Object.entries(s).forEach(([k,v])=>{const box=$(`[data-chips="${k}"]`,f);const els=box?[box]:$$(`[name="${k}"]`,f);
+  if(els.length&&els.every(e=>ukryteDla(e,typ,trans)))return;o[k]=v;});return o;}
 // nazwy pól z sekcji oznaczonych „może się zmienić”; po nich wtyczka poznaje kryteria elastyczne
 function luzneKlucze(s){const el=new Set(s.elastyczne||[]);const out=new Set();
   $$('details[data-sekcja]',f).forEach(d=>{if(!el.has(d.dataset.sekcja))return;$$('[name]',d).forEach(x=>{if(!['elastyczne','typ','transakcja'].includes(x.name))out.add(x.name);});$$('[data-chips]',d).forEach(b=>out.add(b.dataset.chips));});
@@ -1271,15 +1342,40 @@ function wczytajKopie(obj){
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800);}
 $('#copyProfile').onclick=async()=>{const txt=JSON.stringify(profile(readState()));try{await navigator.clipboard.writeText(txt);toast('Profil skopiowany. Otwórz okienko wtyczki w Chrome, kliknij „Wklej / zmień profil” i wklej.');}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Profil skopiowany.');}};
 /* ---------- szukanie przez Claude: rozmowa w zakładce Code z kryteriami z formularza ---------- */
-function nazwaProfilu(){return $('#profileSel').value||$('#profileName').value.trim();}
+// gdy lista profili stoi na pustej pozycji, a formularz jest dokładnie zapisanym profilem, to jest ten profil
+function nazwaProfilu(){const n=$('#profileSel').value||$('#profileName').value.trim();if(n)return n;
+  const p=loadProfiles(),st=JSON.stringify(readState());return Object.keys(p).sort().find(k=>JSON.stringify(p[k])===st)||'';}
 function stanProfilu(){const n=nazwaProfilu();if(!n)return {n:'',st:'bez'};const p=loadProfiles()[n];if(!p)return {n,st:'bez'};return {n,st:JSON.stringify(p)===JSON.stringify(readState())?'ok':'zmiany'};}
 function pokazStanProfilu(){const el=$('#szukajInfo');if(!el)return;const {n,st}=stanProfilu();el.classList.toggle('uwaga',st!=='ok');
-  el.textContent=st==='ok'?'Profil „'+n+'”, zapisany.':st==='zmiany'?'Zmieniłeś kryteria profilu „'+n+'” i ich nie zapisałeś. Zapisz profil u góry strony, żeby zmiany nie przepadły.':'Profil bez nazwy albo niezapisany. Zapisz go u góry strony, wtedy Claude zapamięta, kiedy ostatnio szukał tymi kryteriami.';}
+  el.textContent=st==='ok'?'Profil „'+n+'”, zapisany.':st==='zmiany'?'Zmieniłeś kryteria profilu „'+n+'” i ich nie zapisałeś. Zapisz profil u góry strony, żeby zmiany nie przepadły.':'Profil bez nazwy albo niezapisany. Zapisz go u góry strony, wtedy Claude zapamięta, kiedy ostatnio szukał tymi kryteriami.';
+  const inne=inneDoSzukania();
+  $('#szukajClaude').textContent='Szukaj nowych ogłoszeń z Claude'+(inne.length?' ('+ileProfili(inne.length+1)+')':'');
+  if(inne.length)el.textContent+=' Razem z nim: '+inne.map(x=>'„'+x+'”').join(', ')+'.';}
+/* ---------- kilka profili w jednym szukaniu: profil z formularza plus zaznaczone zapisane profile ---------- */
+// Zaznaczenie trzyma też profil z formularza, więc po przełączeniu profilu u góry grupa zostaje ta sama.
+const LS_SZUKAJ='szukacz.szukajProfile';
+function zaznaczoneDoSzukania(){try{const a=JSON.parse(localStorage.getItem(LS_SZUKAJ)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function inneDoSzukania(){const p=loadProfiles(),n=nazwaProfilu();return [...new Set(zaznaczoneDoSzukania())].filter(x=>p[x]&&x!==n).sort();}
+function rysujWyborProfili(){
+  const box=$('#szukajProfile'),p=loadProfiles(),n=nazwaProfilu(),wyb=new Set(zaznaczoneDoSzukania());
+  const nazwy=Object.keys(p).sort();
+  if(!nazwy.some(x=>x!==n)){box.classList.add('hidden');box.innerHTML='';pokazStanProfilu();return;}
+  const poz=(x,cur,zazn)=>'<label'+(cur?' class="cur"':'')+'><input type="checkbox"'+(x!=null?' value="'+escH(x)+'"':'')+(zazn?' checked':'')+(cur?' disabled':'')+'><span>'+escH(x!=null?x:(n?n+' (niezapisany)':'profil bez nazwy'))+(cur?' <small>w formularzu</small>':'')+'</span></label>';
+  box.innerHTML='<span class="lbl">Profile w tym szukaniu</span>'+(n&&p[n]?'':poz(null,true,true))+nazwy.map(x=>poz(x,x===n,x===n||wyb.has(x))).join('')+
+    '<small>Zaznacz kilka profili, a Claude przejdzie każde źródło raz i oceni ogłoszenia według wszystkich naraz. Do wyników trafia ogłoszenie, które pasuje do któregokolwiek z nich.</small>';
+  box.classList.remove('hidden');
+  box.onchange=()=>{try{localStorage.setItem(LS_SZUKAJ,JSON.stringify($$('input[value]:checked',box).map(i=>i.value)));}catch(e){}pokazStanProfilu();};
+  pokazStanProfilu();
+}
 $('#szukajClaude').onclick=()=>{
   let {n,st}=stanProfilu();
   if(st==='zmiany'&&confirm('Zmieniłeś kryteria profilu „'+n+'” i ich nie zapisałeś. Zapisać je teraz? (Claude i tak szuka według formularza.)')){$('#profileName').value=n;$('#saveProfile').click();}
   if(st==='bez'&&!n&&confirm('Ten profil nie ma nazwy. Zapisać go teraz? Bez nazwy Claude nie odróżni go od innych profili.')){$('#saveProfile').click();n=nazwaProfilu();}
-  const q='Szukacz: szukaj nowych ogłoszeń. Profil: „'+(n||'bez nazwy')+'”.\n\nKryteria z formularza szukacza:\n\n'+buildPrompt(readState());
+  const inne=inneDoSzukania(), zap=loadProfiles();
+  const lista=[{n:n||'bez nazwy',s:readState()},...inne.map(x=>({n:x,s:zap[x]}))];
+  const q=lista.length>1
+    ?'Szukacz: szukaj nowych ogłoszeń. Profile: '+lista.map(x=>'„'+x.n+'”').join(', ')+'.\n\nKryteria z profili szukacza (każde źródło raz, ogłoszenie pasuje do jednego albo drugiego profilu):\n\n'+buildPromptMulti(lista)
+    :'Szukacz: szukaj nowych ogłoszeń. Profil: „'+(n||'bez nazwy')+'”.\n\nKryteria z formularza szukacza:\n\n'+buildPrompt(readState());
   const folder=location.protocol==='file:'?decodeURIComponent(new URL('..',location.href).pathname).replace(/\/$/,''):'';
   location.href='claude://code/new?'+(folder?'folder='+encodeURIComponent(folder)+'&':'')+'q='+encodeURIComponent(q);
   pokazStanProfilu();
@@ -1292,12 +1388,13 @@ $('#resetAll').onclick=()=>{if(confirm('Wyczyścić wszystkie pola?')){writeStat
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+b.dataset.tab));});
 
 /* ---------- profile ---------- */
-function loadProfiles(){try{return JSON.parse(localStorage.getItem(LS_PROF)||'{}');}catch(e){return {};}}
+function loadProfiles(){try{const p=JSON.parse(localStorage.getItem(LS_PROF)||'{}');return p&&typeof p==='object'&&!Array.isArray(p)?p:{};}catch(e){return {};}}
 function saveProfiles(p){localStorage.setItem(LS_PROF,JSON.stringify(p));}
-function fillProfileSel(sel){const el=$('#profileSel');const p=loadProfiles();el.innerHTML='<option value="">Zapisane profile…</option>';Object.keys(p).sort().forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;el.appendChild(o);});if(sel)el.value=sel;pokazStanProfilu();}
+function fillProfileSel(sel){const el=$('#profileSel');const p=loadProfiles();el.innerHTML='<option value="">Zapisane profile…</option>';Object.keys(p).sort().forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;el.appendChild(o);});if(sel)el.value=sel;rysujWyborProfili();}
 $('#saveProfile').onclick=()=>{let n=$('#profileName').value.trim()||$('#profileSel').value;if(!n){const s=readState();n=(LBL.typ(s.typ||'mieszkanie'))+' '+(s.miasto||'')+' '+(s.transakcja||'kupno');n=n.trim();}const p=loadProfiles();p[n]=readState();saveProfiles(p);fillProfileSel(n);$('#profileName').value='';toast('Zapisano profil „'+n+'”.');};
 $('#delProfile').onclick=()=>{const n=$('#profileSel').value;if(!n)return;if(!confirm('Usunąć profil „'+n+'”?'))return;const p=loadProfiles();delete p[n];saveProfiles(p);fillProfileSel('');toast('Usunięto.');};
-$('#profileSel').onchange=e=>{const n=e.target.value;if(!n)return;const p=loadProfiles();if(p[n]){writeState(p[n]);$('#profileName').value=n;toast('Wczytano „'+n+'”.');}};
+$('#profileSel').onchange=e=>{const n=e.target.value;if(!n){rysujWyborProfili();return;}const p=loadProfiles();if(p[n]){writeState(p[n]);$('#profileName').value=n;toast('Wczytano „'+n+'”.');}rysujWyborProfili();};
+$('#profileName').addEventListener('input',rysujWyborProfili);
 
 /* ---------- motyw ---------- */
 const th=localStorage.getItem(LS_THEME);if(th)document.documentElement.dataset.theme=th;
@@ -1314,6 +1411,8 @@ pokazPrzeglad();
 fillProfileSel();
 let cur=null;try{cur=JSON.parse(localStorage.getItem(LS_CUR)||'null');}catch(e){}
 writeState(cur||{});
+// po odświeżeniu wybieram w liście profil, który jest w formularzu; bez tego szukanie kilkoma profilami brało go drugi raz jako „bez nazwy”
+{const p=loadProfiles(),st=JSON.stringify(readState()),n=Object.keys(p).sort().find(k=>JSON.stringify(p[k])===st);if(n){$('#profileSel').value=n;rysujWyborProfili();}}
 initBaza();initZnalezione();
 pokazWidok((location.hash||'').slice(1)||pamiec.get('szukacz.view','profil'));
 })();
