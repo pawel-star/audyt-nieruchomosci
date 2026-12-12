@@ -100,7 +100,11 @@ function najlepsze(lista, rek) {
   let best = null;
   for (const s of lista) {
     if (!s.linki) continue;
-    const w = porownaj(rek, s);
+    let w = porownaj(rek, s);
+    // mieszkania z rynku pierwotnego: w jednej inwestycji wiele lokali ma prawie ten sam metraż i piętro,
+    // więc bez wspólnego linku scalam tylko przy identycznym metrażu (od 1.4; wcześniej inwestycje sklejały się w jeden wpis)
+    if (w && w.poziom === 'prawdopodobne' && (rek.typ === 'mieszkanie' || s.typ === 'mieszkanie') &&
+        !(rek.metraz && s.metraz && Math.abs(rek.metraz - s.metraz) < 0.005)) w = Object.assign({}, w, { poziom: 'mozliwe' });
     if (w && (!best || RANGA[w.poziom] > RANGA[best.w.poziom] || (RANGA[w.poziom] === RANGA[best.w.poziom] && w.pkt > best.w.pkt))) best = { s, w };
   }
   return best;

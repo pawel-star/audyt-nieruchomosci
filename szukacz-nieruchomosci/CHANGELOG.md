@@ -17,6 +17,12 @@ Dwa numery wersji: aplikacja (`APP.ver` w `index.html`, widoczny w nagłówku) i
 - Linki do ogłoszenia (Otodom, OLX i inne) stoją na karcie zaraz przy miejscowości i ulicy, a nie pod notatkami. Przy długich notatkach trzeba było przewijać, żeby otworzyć ogłoszenie.
 - Sprawdzone: `node baza-ogloszen/test/test.js` (110 sprawdzeń, cztery nowe dla statusu), karta na próbnej bazie w przeglądarce, także w szerokości telefonu.
 
+## Lista znalezionych 1.4 · 2026-12-02: mieszkania z rynku pierwotnego bez sklejania
+- Przy pierwszym szukaniu profilem „Miesz r. pierwotny” `dodaj` skleił lokale z różnych inwestycji (Osiedle Witaj, Junique, Grunwald Park) w jeden wpis Z96 i zapisał to jako zmiany cen. Powód: w nowych inwestycjach wiele lokali ma tę samą miejscowość, piętro, liczbę pokoi i metraż różny o ułamek metra, a `porownaj()` dopuszcza 2 m² różnicy.
+- Teraz przy mieszkaniu bez wspólnego linku albo numeru ogłoszenia lista znalezionych uznaje lokal za znany tylko przy identycznym metrażu. Bliskie trafienia idą do nowych z dopiskiem „może to samo co …”. `porownaj()` w bazie ogłoszeń bez zmian.
+- Dane: zapis z 2.12 cofnięty z kopii i powtórzony; zły stan leży w kopiach. Lokale z jednego adresu strony inwestycji dostały w linku parametr `?lokal=…`, a podagenci powinni wpisywać piętro w `rodzaj`.
+- Sprawdzone: próba na kopii danych (`ZNALEZIONE_DANE`), `node szukacz-nieruchomosci/test/ocena.js`, `node baza-ogloszen/test/test.js`.
+
 ## Baza ogłoszeń 1.4 · lista znalezionych 1.3 · 2026-11-28: numer oferty w parametrze adresu
 - `normUrl()` w `baza.js` zostawiała parametry adresu tylko na Facebooku. Strony biur, które trzymają numer oferty w parametrze (EMHOME: `details.php?id=…`), dawały wszystkie ten sam klucz, więc każda nowa oferta z takiej strony była brana za znaną i wpadała do jednego wpisu jako „zmiana ceny”. Przy szukaniu mieszkań 28.11 pięć ofert EMHOME poszło do pominiętych, a Z59 (Plewiska, Tęczowa) dostał w historii ceny dwóch innych mieszkań.
 - Teraz poza Facebookiem parametry zostają (posortowane), oprócz śledzących i technicznych (`utm_*`, `fbclid`, `gclid`, `ref`, `sort`, `page` i podobne, lista `SMIECI_URL`). Adresy z rozpoznanym numerem ogłoszenia (Otodom, OLX, Gratka, Morizon, nieruchomosci-online) nadal tracą wszystkie parametry. Ta sama funkcja liczy klucz w bazie ogłoszeń i na liście znalezionych.

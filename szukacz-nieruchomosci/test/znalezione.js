@@ -94,6 +94,15 @@ sprawdz(!/pasuje do/.test(cli(['dodaj', plik('wyniki-3.json', [{ url: 'https://b
 z = lista();
 sprawdz(JSON.stringify(o('https://biuro-d.pl/5').profile) === JSON.stringify([A]) && z.szukania[z.szukania.length - 1].profil === A, 'jeden profil zapisuje się jak dawniej');
 
+/* --- mieszkania z rynku pierwotnego: lokale z jednej inwestycji nie sklejają się (od 1.4) --- */
+const lokal = (url, metraz, cena) => ({ url, typ: 'mieszkanie', rodzaj: '3. piętro', miejscowosc: 'Poznań', ulica: 'Grunwaldzka', cena, metraz, pokoje: 3 });
+cli(['dodaj', plik('lokale-1.json', [lokal('https://inwestycja-a.pl/lokal-12', '52,3', '690 000')]), '--profil', A]);
+r = cli(['dodaj', plik('lokale-2.json', [lokal('https://inwestycja-b.pl/m-7', '52,9', '695 000'), lokal('https://portal-c.pl/oferta/77', '52,3', '690 000')]), '--profil', A]);
+z = lista();
+sprawdz(o('https://inwestycja-b.pl/m-7') && o('https://inwestycja-b.pl/m-7') !== o('https://inwestycja-a.pl/lokal-12'), 'lokal z metrażem różnym o 0,6 m² zapisany osobno', r.out);
+sprawdz(/NOWE: 1/.test(r.out) && /może to samo co/.test(r.out) && !/ZMIANY CEN/.test(r.out), 'bliski lokal w nowych z dopiskiem „może to samo co”, bez zmian cen', r.out);
+sprawdz(o('https://portal-c.pl/oferta/77') === o('https://inwestycja-a.pl/lokal-12'), 'lokal z identycznym metrażem rozpoznany jako znany');
+
 /* --- strona czyta te same dane --- */
 const widok = fs.readFileSync(path.join(DANE, 'znalezione-widok.js'), 'utf8');
 sprawdz(/^\/\*.*\*\/\nwindow\.ZNALEZIONE=/.test(widok) && widok.includes('"profile":["' + B + '","' + A + '"]'), 'znalezione-widok.js ma profile ogłoszeń');
