@@ -4,9 +4,13 @@
  * Dzięki niej kolejne szukanie pokazuje tylko nowe ogłoszenia.
  *
  *   node znalezione.js start ["nazwa profilu"]      ile znanych, kiedy ostatnio szukano tym profilem
- *   node znalezione.js dodaj <plik.json> [--profil "nazwa"] [--zrodla "google, biura, facebook"]
+ *   node znalezione.js start --profil "A" --profil "B"   to samo dla kilku profili szukanych naraz;
+ *        DNI_OD_OSTATNIEGO liczy od najdawniejszego z ich szukań (brak, gdy któregoś jeszcze nie szukano)
+ *   node znalezione.js dodaj <plik.json> [--profil "nazwa"]… [--zrodla "google, biura, facebook"]
  *        plik: tablica ogłoszeń {url, zrodlo, tytul, typ, miejscowosc, gmina, ulica, cena, metraz,
- *        dzialka, pokoje, rok, dataOgl, ocena, uwagi}; wypisuje nowe, znane i zmiany cen
+ *        dzialka, pokoje, rok, dataOgl, ocena, uwagi, profile}; wypisuje nowe, znane i zmiany cen.
+ *        profile: do których profili pasuje ogłoszenie, numery w kolejności --profil (1, 2…) albo nazwy;
+ *        bez tego pola ogłoszenie dostaje wszystkie profile z --profil
  *   node znalezione.js lista [ile]                  ostatnio znalezione
  *   node znalezione.js widok                        odświeża dane/znalezione-widok.js (zakładka „Znalezione” w index.html)
  *   node znalezione.js usun <Z12 …> | --domena <domena>   usuwa ogłoszenia; przy domenie zdejmuje jej linki,
@@ -25,7 +29,7 @@ const path = require('path');
 const baza = require('../baza-ogloszen/baza.js');
 const { parseKwota, parseLiczba, normUrl, idOgloszenia, zrodloZUrl, porownaj } = baza;
 
-const WERSJA = '1.2';
+const WERSJA = '1.5';
 const KATALOG = process.env.ZNALEZIONE_DANE || path.join(__dirname, 'dane');
 const PLIK = path.join(KATALOG, 'znalezione.json');
 const WIDOK = path.join(KATALOG, 'znalezione-widok.js');
@@ -96,7 +100,11 @@ function najlepsze(lista, rek) {
   let best = null;
   for (const s of lista) {
     if (!s.linki) continue;
-    const w = porownaj(rek, s);
+    let w = porownaj(rek, s);
+    // mieszkania z rynku pierwotnego: w jednej inwestycji wiele lokali ma prawie ten sam metraż i piętro,
+    // więc bez wspólnego linku scalam tylko przy identycznym metrażu (od 1.4; wcześniej inwestycje sklejały się w jeden wpis)
+    if (w && w.poziom === 'prawdopodobne' && (rek.typ === 'mieszkanie' || s.typ === 'mieszkanie') &&
+        !(rek.metraz && s.metraz && Math.abs(rek.metraz - s.metraz) < 0.005)) w = Object.assign({}, w, { poziom: 'mozliwe' });
     if (w && (!best || RANGA[w.poziom] > RANGA[best.w.poziom] || (RANGA[w.poziom] === RANGA[best.w.poziom] && w.pkt > best.w.pkt))) best = { s, w };
   }
   return best;
@@ -106,9 +114,31 @@ function opis(r) {
     .filter(Boolean).join(' · ');
 }
 
+/* Do których profili pasuje ogłoszenie: pole profile (albo profil) z odpowiedzi podagenta, numery w kolejności
+   --profil (1, 2…) albo nazwy. Bez pola, albo gdy nic się nie zgadza, ogłoszenie dostaje wszystkie szukane profile,
+   a nierozpoznane odwołania trafiają do raportu. */
+function profileOgloszenia(surowe, wszystkie, nieznane) {
+  let p = surowe.profile != null ? surowe.profile : surowe.profil;
+  if (p == null || p === '' || (Array.isArray(p) && !p.length)) return wszystkie.slice();
+  if (!Array.isArray(p)) p = String(p).split(/[,;]/);
+  const out = [];
+  for (const x of p) {
+    const t = String(x).trim().replace(/^profil(e)?\s*(nr\.?)?\s*/i, '').replace(/^[„"']+|[”"']+$/g, '').trim();
+    if (!t) continue;
+    let n = null;
+    if (/^\d+$/.test(t)) n = wszystkie[+t - 1] || null;
+    else n = wszystkie.find(w => w.toLowerCase() === t.toLowerCase()) || (wszystkie.length ? null : t);
+    if (n) { if (!out.includes(n)) out.push(n); } else nieznane.add(String(x).trim());
+  }
+  return out.length ? out : wszystkie.slice();
+}
+const dopisz = (lista, nowe) => { const a = (lista || []).slice(); nowe.forEach(p => { if (!a.includes(p)) a.push(p); }); return a; };
+
 function dodaj(z, wejscie, opcje) {
   const d = dzis(), domy = wczytajBaze();
-  const wynik = { nowe: [], znane: [], wBazie: [], ceny: [], mozliwe: [], pominiete: [], zablokowane: [] };
+  const wszystkie = opcje.profile && opcje.profile.length ? opcje.profile : (opcje.profil ? [opcje.profil] : []);
+  const wynik = { nowe: [], znane: [], wBazie: [], ceny: [], mozliwe: [], pominiete: [], zablokowane: [], nieznaneProfile: new Set(), profile: wszystkie };
+  const naProfil = {}; wszystkie.forEach(p => { naProfil[p] = { wszystkich: 0, nowych: 0 }; });
   const wTymSzukaniu = new Map();   // ten sam dom od dwóch podagentów liczę raz
   for (const surowe of wejscie) {
     const rek = rekord(surowe);
@@ -116,14 +146,20 @@ function dodaj(z, wejscie, opcje) {
     if (zablokowany(rek.linki[0].url)) { wynik.zablokowane.push(rek.linki[0].url); continue; }
     if (!rek.miejscowosc) rek.miejscowosc = '';
     const klucz = normUrl(rek.linki[0].url);
-    if (wTymSzukaniu.has(klucz)) continue;
+    const prof = profileOgloszenia(surowe, wszystkie, wynik.nieznaneProfile);
+    if (wTymSzukaniu.has(klucz)) {   // drugi podagent mógł przypisać ten dom innemu profilowi
+      const s = wTymSzukaniu.get(klucz);
+      prof.forEach(p => { if (naProfil[p] && !(s.profile || []).includes(p)) naProfil[p].wszystkich++; });
+      s.profile = dopisz(s.profile, prof); continue;
+    }
+    prof.forEach(p => { if (naProfil[p]) naProfil[p].wszystkich++; });
 
     const wBazie = najlepsze(domy, rek);
     const znany = najlepsze(z.ogloszenia, rek);
     if (znany && znany.w.poziom !== 'mozliwe') {
       const s = znany.s;
       s.ostatnio = d; s.ileRazy = (s.ileRazy || 1) + 1;
-      if (opcje.profil && !(s.profile || []).includes(opcje.profil)) s.profile = [...(s.profile || []), opcje.profil];
+      if (prof.length) s.profile = dopisz(s.profile, prof);
       const nowyLink = !s.linki.some(l => normUrl(l.url) === klucz);
       if (nowyLink) s.linki.push(Object.assign({ dodano: d }, rek.linki[0]));
       if (rek.cena && s.cena && rek.cena !== s.cena) {
@@ -137,7 +173,7 @@ function dodaj(z, wejscie, opcje) {
       wTymSzukaniu.set(klucz, s);
       continue;
     }
-    const r = Object.assign({ nr: 'Z' + (z.nastepnyNr++), pierwszy: d, ostatnio: d, ileRazy: 1, profile: opcje.profil ? [opcje.profil] : [] }, rek);
+    const r = Object.assign({ nr: 'Z' + (z.nastepnyNr++), pierwszy: d, ostatnio: d, ileRazy: 1, profile: prof }, rek);
     r.linki[0].dodano = d;
     r.historiaCen = r.cena ? [{ data: d, cena: r.cena, url: r.linki[0].url }] : [];
     z.ogloszenia.push(r);
@@ -146,24 +182,36 @@ function dodaj(z, wejscie, opcje) {
     const podobne = (znany && znany.w.poziom === 'mozliwe') ? znany.s.nr + ' (' + znany.w.powody.join(', ') + ')' : (wBazie ? 'bazie #' + wBazie.s.nr + ' (' + wBazie.w.powody.join(', ') + ')' : null);
     wynik.nowe.push({ r, podobne });
   }
-  z.szukania.push({ data: new Date().toISOString(), profil: opcje.profil || '', zrodla: opcje.zrodla || '', wszystkich: wejscie.length, nowych: wynik.nowe.length, znanych: wynik.znane.length + wynik.wBazie.length });
+  // nowe liczę po zebraniu wszystkiego, bo dom od drugiego podagenta mógł dojść do kolejnego profilu
+  wynik.nowe.forEach(({ r }) => (r.profile || []).forEach(p => { if (naProfil[p]) naProfil[p].nowych++; }));
+  const wpis = { data: new Date().toISOString(), profil: wszystkie.join(', '), zrodla: opcje.zrodla || '', wszystkich: wejscie.length, nowych: wynik.nowe.length, znanych: wynik.znane.length + wynik.wBazie.length };
+  if (wszystkie.length) { wpis.profile = wszystkie.slice(); wpis.naProfil = naProfil; }
+  z.szukania.push(wpis);
   return wynik;
+}
+/* ostatnie szukanie danym profilem, także w szukaniu kilkoma profilami naraz */
+function ostatnieSzukanie(z, profil) {
+  return z.szukania.filter(s => !profil || s.profil === profil || (s.profile || []).includes(profil)).slice(-1)[0];
 }
 
 function raport(w) {
   const L = [];
+  const kilka = (w.profile || []).length > 1;
+  const pasuje = r => kilka ? ' · pasuje do: ' + ((r.profile || []).map(p => '„' + p + '”').join(', ') || '?') : '';
   const nowe = w.nowe.slice().sort((a, b) => (b.r.ocena || 0) - (a.r.ocena || 0));
   L.push('NOWE: ' + nowe.length);
+  if (kilka) L.push('  według profili: ' + w.profile.map(p => '„' + p + '” ' + nowe.filter(x => (x.r.profile || []).includes(p)).length).join(' · '));
   nowe.forEach(({ r, podobne }) => {
-    L.push('  ' + r.nr + ' · ' + opis(r) + (r.ocena != null ? ' · ocena ' + r.ocena : ''));
+    L.push('  ' + r.nr + ' · ' + opis(r) + (r.ocena != null ? ' · ocena ' + r.ocena : '') + pasuje(r));
     L.push('     ' + r.linki[0].url);
     if (r.uwagi) L.push('     ' + r.uwagi);
     if (podobne) L.push('     może to samo co ' + podobne + ', sprawdź zdjęcia');
   });
   if (w.wBazie.length) {
     L.push('JUŻ W BAZIE OGŁOSZEŃ (dom, który masz w bazie): ' + w.wBazie.length);
-    w.wBazie.forEach(x => L.push('  #' + x.nr + ' (' + x.status + ') · ' + opis(x.r) + ' · ' + x.r.linki[0].url));
+    w.wBazie.forEach(x => L.push('  #' + x.nr + ' (' + x.status + ') · ' + opis(x.r) + ' · ' + x.r.linki[0].url + pasuje(x.r)));
   }
+  if (w.nieznaneProfile && w.nieznaneProfile.size) L.push('NIEROZPOZNANE PROFILE W ODPOWIEDZI (ogłoszenie bez innego dopasowania dostało wszystkie profile): ' + [...w.nieznaneProfile].join(', '));
   if (w.ceny.length) {
     L.push('ZMIANY CEN: ' + w.ceny.length);
     w.ceny.forEach(x => L.push('  ' + x.s.nr + ' · ' + x.s.miejscowosc + ': ' + zl(x.stara) + ' → ' + zl(x.nowa) + ' · ' + x.url));
@@ -176,7 +224,7 @@ function raport(w) {
   return L.join('\n');
 }
 
-const POMOC = 'Polecenia: start ["profil"] · dodaj <plik.json> [--profil "nazwa"] [--zrodla "…"] · lista [ile] · widok · usun <Z12 …> | --domena <domena>';
+const POMOC = 'Polecenia: start ["profil"] | start --profil "A" --profil "B" · dodaj <plik.json> [--profil "nazwa"]… [--zrodla "…"] · lista [ile] · widok · usun <Z12 …> | --domena <domena>';
 /* usuwa ogłoszenia po numerach albo linki z danej domeny; ogłoszenie bez linków znika */
 function usun(z, nry, domena) {
   const wynik = { usuniete: [], skrocone: [], brak: [] };
@@ -203,25 +251,37 @@ function opcja(args, nazwa) {
   if (i < 0) return '';
   const v = args[i + 1] || ''; args.splice(i, 2); return v;
 }
+/* opcja, którą można podać kilka razy (--profil "A" --profil "B"); zwraca wszystkie wartości bez pustych i powtórzeń */
+function opcjeWiele(args, nazwa) {
+  const out = [];
+  while (args.includes('--' + nazwa)) { const v = opcja(args, nazwa).trim(); if (v && !out.includes(v)) out.push(v); }
+  return out;
+}
 
 function main(argv) {
   const args = argv.slice();
   const kom = args.shift();
   switch (kom) {
     case 'start': {
-      const z = wczytaj(), profil = args.join(' ').trim();
-      const ost = z.szukania.filter(s => !profil || s.profil === profil).slice(-1)[0];
+      const z = wczytaj(), profile = opcjeWiele(args, 'profil');
+      if (!profile.length && args.join(' ').trim()) profile.push(args.join(' ').trim());
       const t = ['Lista znalezionych v' + WERSJA + ': ' + z.ogloszenia.length + ' ogłoszeń, ' + z.szukania.length + ' szukań.'];
-      if (ost) {
-        const dni = Math.max(1, Math.ceil((Date.now() - new Date(ost.data)) / 86400000));
-        t.push('Ostatnie szukanie' + (profil ? ' profilem „' + profil + '”' : '') + ': ' + ost.data.slice(0, 10) + ' (' + (dni === 1 ? 'wczoraj lub dziś' : dni + ' dni temu') + '), nowych ' + ost.nowych + ' z ' + ost.wszystkich + '.');
-        t.push('DNI_OD_OSTATNIEGO=' + dni);
-      } else t.push('Tym profilem jeszcze nie szukano. DNI_OD_OSTATNIEGO=brak');
+      const dni = (profile.length ? profile : ['']).map(profil => {
+        const ost = ostatnieSzukanie(z, profil);
+        if (!ost) { t.push(profil ? 'Profilem „' + profil + '” jeszcze nie szukano.' : 'Jeszcze nie szukano.'); return null; }
+        const d = Math.max(1, Math.ceil((Date.now() - new Date(ost.data)) / 86400000));
+        const ile = ost.naProfil && ost.naProfil[profil] ? ost.naProfil[profil] : ost;
+        t.push('Ostatnie szukanie' + (profil ? ' profilem „' + profil + '”' : '') + ': ' + ost.data.slice(0, 10) + ' (' + (d === 1 ? 'wczoraj lub dziś' : d + ' dni temu') + '), nowych ' + ile.nowych + ' z ' + ile.wszystkich + '.');
+        return d;
+      });
+      // przy kilku profilach liczę od najdawniejszego szukania, żeby żaden profil nie zgubił ogłoszeń
+      if (dni.some(d => d == null)) t.push('DNI_OD_OSTATNIEGO=brak' + (profile.length > 1 ? ' (któregoś z profili jeszcze nie szukano)' : ''));
+      else t.push('DNI_OD_OSTATNIEGO=' + Math.max(...dni) + (profile.length > 1 ? ' (od najdawniejszego szukania tymi profilami)' : ''));
       t.push('Ogłoszeń w bazie ogłoszeń: ' + wczytajBaze().length + ' (traktuję je jako znane).');
       return { kod: 0, tekst: t.join('\n') };
     }
     case 'dodaj': {
-      const profil = opcja(args, 'profil'), zrodla = opcja(args, 'zrodla');
+      const profile = opcjeWiele(args, 'profil'), zrodla = opcja(args, 'zrodla');
       const plik = args[0];
       if (!plik) return { kod: 1, tekst: 'Podaj plik JSON z ogłoszeniami.\n' + POMOC };
       let wej;
@@ -229,7 +289,7 @@ function main(argv) {
       if (!Array.isArray(wej)) wej = wej && Array.isArray(wej.ogloszenia) ? wej.ogloszenia : null;
       if (!wej) return { kod: 1, tekst: 'Plik musi zawierać tablicę ogłoszeń.' };
       const z = wczytaj();
-      const w = dodaj(z, wej, { profil, zrodla });
+      const w = dodaj(z, wej, { profile, zrodla });
       zapisz(z);
       return { kod: 0, tekst: raport(w) };
     }
@@ -257,4 +317,4 @@ function main(argv) {
 if (require.main === module) {
   try { const r = main(process.argv.slice(2)); console.log(r.tekst); process.exitCode = r.kod; }
   catch (e) { console.error('BŁĄD: ' + e.message); process.exitCode = 1; }
-} else module.exports = { main, dodaj, rekord, wczytaj, zapisz, usun, ZABLOKOWANE };
+} else module.exports = { main, dodaj, rekord, wczytaj, zapisz, usun, profileOgloszenia, ostatnieSzukanie, ZABLOKOWANE };

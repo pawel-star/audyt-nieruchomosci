@@ -60,6 +60,17 @@ Facebook nie lubi automatów. Skaner przewija jak człowiek i robi przerwy, ale 
 5. Zapisz profil pod nazwą (góra strony). Możesz mieć kilka, np. osobno kupno i wynajem.
 6. Codziennie: zakładka „Twoje źródła”, „Otwórz wszystkie”. Na każdej karcie kliknij wtyczkę i „Skanuj tę stronę”. Na Facebooku możesz włączyć „skanuj sam”, wtedy ocenia posty w trakcie przewijania.
 
+## Szukanie z Claude kilkoma profilami naraz
+
+Nad przyciskiem „Szukaj nowych ogłoszeń z Claude” jest lista zapisanych profili (pokazuje się, gdy poza profilem z formularza masz jeszcze inny zapisany). Profil z formularza jest zaznaczony zawsze, pozostałe dokładasz polem wyboru, np. dom z rynku wtórnego i ten sam dom z rynku pierwotnego, z innymi widełkami ceny i rokiem budowy.
+
+Claude dostaje wtedy jedno polecenie: kryteria wspólne raz, potem dla każdego profilu tylko to, czym się różni, i jedną listę źródeł. Każde źródło przechodzi raz i ocenia ogłoszenia według wszystkich profili, więc nie płacisz za to samo przejście dwa razy. Do wyników trafia ogłoszenie, które spełnia warunki jednego albo drugiego profilu; kryteriów z różnych profili Claude nie łączy (cena z wtórnego i rok budowy z pierwotnego to nie jest dopasowanie). W zakładce Znalezione przy ogłoszeniu stoją profile, do których pasuje.
+
+- Profil z formularza idzie w takiej wersji, jaką widzisz; pozostałe w wersji zapisanej.
+- Zaznaczenie pamięta przeglądarka, także po przełączeniu profilu u góry. Żeby wrócić do jednego profilu, odznacz pozostałe.
+- Profile o tym samym typie i miejscu dzielą wyszukiwania: miejscowości, źródła, grupy i biura się sumują, a filtr wieku ogłoszeń bierze najdłuższy okres. Profile różnego typu albo z różnych miast dostają osobne adresy startowe.
+- Przycisk „2. Kopiuj prompt” i zakładka „Prompt” nadal dotyczą jednego profilu, tego z formularza.
+
 ## Oferty i Znalezione (zakładki u góry)
 
 Przełącznik u góry aplikacji ma trzy zakładki: „Profil wyszukiwania”, „Oferty” i „Znalezione”.
@@ -76,6 +87,7 @@ Zakładkę można otworzyć wprost z adresu: `index.html#oferty`, `index.html#zn
 ## Testy
 
 - `node test/ocena.js`: ocena przykładowych ogłoszeń (odczyt liczb, kryteria twarde i elastyczne, sprzeczności).
+- `node test/znalezione.js`: lista znalezionych w katalogu tymczasowym (przypisanie profili, szukanie kilkoma profilami, dni od ostatniego szukania, zmiany cen).
 - `test/fb-makieta.html?w=A|B|C|D|E` przez lokalny serwer: układy strony Facebooka (posty z komentarzami, starszy układ, post w okienku, Marketplace, układ z żywych grup z 15.11.2026). `&v=<plik kopii>` porównuje ze starszą wersją `content.js`.
 - `test/skaner-makieta.html`: skaner grup z atrapą Chrome i Facebooka (wyszukiwanie grup, pomijanie, przebieg, duplikaty, przeliczanie).
 

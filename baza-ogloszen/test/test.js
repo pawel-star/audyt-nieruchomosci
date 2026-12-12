@@ -37,6 +37,7 @@ sprawdz(B.zrodloZUrl('https://poznan.nieruchomosci-online.pl/dom,123.html') === 
 sprawdz(B.idOgloszenia('https://www.nieruchomosci-online.pl/dom,na-sprzedaz/12345678.html?i&wFav') === 'no:12345678' &&
   B.idOgloszenia('https://przykladowo.nieruchomosci-online.pl/dom,na-sprzedaz/12345678.html') === 'no:12345678', 'id nieruchomosci-online pod www i pod subdomeną');
 sprawdz(B.kodStatusu('zainteresowanie') === 'nowe' && B.kodStatusu('Wizja lokalna') === 'wizja' && B.kodStatusu('skontaktować się z klientem') === 'kontakt' && B.kodStatusu('odpada') === 'niezainteresowany', 'aliasy statusów');
+sprawdz(B.kodStatusu('Do przemyślenia') === 'przemyslenie' && B.kodStatusu('do namysłu') === 'przemyslenie' && B.STATUSY.some(s => s[0] === 'przemyslenie' && s[1] === 'Do przemyślenia'), 'status Do przemyślenia i jego aliasy');
 
 /* --- odczyt Otodom na sztucznej stronie o tej samej budowie --- */
 const ad = { url: 'https://www.otodom.pl/pl/oferta/dom-ID4Test', title: 'Dom z ogrodem', advertiserType: 'business', agency: { name: 'Biuro X' }, createdAt: '2026-10-01T10:00:00Z',
@@ -178,6 +179,10 @@ r = cli(['status', '99', 'nowe']);
 sprawdz(r.kod === 1 && /Nie ma w bazie ogłoszenia #99/.test(r.out), '26. nieistniejący numer', r.out);
 r = cli(['status', '2', 'coś', 'dziwnego']);
 sprawdz(r.kod === 1 && /Nie znam statusu/.test(r.out), '27. nieznany status', r.out);
+r = cli(['status', '2', 'do', 'przemyślenia,', 'czekam', 'na', 'plan', 'miejscowy'], '2026-12-09');
+sprawdz(baza().ogloszenia[1].status === 'przemyslenie' && /Do przemyślenia od 2026-12-09 \(uwaga: czekam na plan miejscowy\)/.test(r.out), '27a. status Do przemyślenia z uwagą', r.out);
+r = cli(['lista']);
+sprawdz(/#2 /.test(r.out), '27b. Do przemyślenia liczy się do aktywnych', r.out);
 
 /* --- mieszkania w jednym bloku: piętro i rok budowy (przypadek z 15.11.2026: parter i 1. piętro, ta sama ulica i biuro) --- */
 [['blok, parter', 0], ['na parterze', 0], ['wysoki parter', 0], ['1. piętro', 1], ['blok, 2. piętro', 2], ['na 3 piętrze', 3], ['piętro: 4', 4], ['piętro w willi', null], ['blok', null]]
@@ -260,6 +265,11 @@ sprawdz(!/#2 /.test(r.out.split('\n').slice(1).join('\n')) && /nieaktualne 1/.te
   const sp2 = [];
   const t3 = await B.przegladStart(pb, async u => { sp2.push(u); return { stan: 'ok', dane: { cena: null } }; });
   sprawdz(!sp2.some(u => u.includes('ID4Pa02')) && !/ZNIKNĘŁY/.test(B.przegladKoniec(pb)), '62. przegląd pomija nieaktualne', t3);
+  pb.ogloszenia[0].status = 'przemyslenie';
+  const sp3 = [];
+  await B.przegladStart(pb, async u => { sp3.push(u); return { stan: 'ok', dane: { cena: null } }; });
+  B.przegladKoniec(pb);
+  sprawdz(sp3.some(u => u.includes('ID4Pa01')), '63. przegląd sprawdza ogłoszenia do przemyślenia');
 
   fs.rmSync(DANE, { recursive: true, force: true });
   console.log((zle ? '✗ ' : '✓ ') + ok + ' sprawdzeń zaliczonych, ' + zle + ' niezaliczonych');
