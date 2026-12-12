@@ -2,6 +2,12 @@
 
 Dwa numery wersji: aplikacja (`APP.ver` w `index.html`, widoczny w nagłówku) i wtyczka (`version` w `wtyczka/manifest.json`, widoczny w okienku i w skanerze). Podbijaj przy każdej zmianie funkcjonalnej.
 
+## Aplikacja 1.14 · 2026-12-12: Facebook w szukaniu z Claude, bez przycisku wtyczki
+- Polecenie z przycisku „Szukaj nowych ogłoszeń z Claude” ma na końcu sekcję „FACEBOOK: NOWE GRUPY I MARKETPLACE”: zapytania do wyszukiwarki grup (te same co w skanerze wtyczki), słowa z listy „Grupy na Facebooku do pominięcia” i adresy Marketplace (wyszukiwanie dla typu i miasta oraz kategoria nieruchomości). Claude w Chrome przegląda grupy z profilu, szuka nowych, czyta te, które da się czytać bez dołączania, i przegląda Marketplace. Nowe grupy podaje na końcu do dopisania w profilu. Przy kilku profilach ta sekcja idzie raz, a słowa do pominięcia się sumują.
+- Sekcja trafia tylko do polecenia dla Claude Code. Prompt z przycisku „1. Kopiuj prompt” jest bez zmian i nadal nie przegląda Facebooka, bo ten wymaga logowania.
+- Usunięty przycisk „Kopiuj profil do wtyczki Chrome (Facebook)” i wskazówki, które kazały używać wtyczki (notatka przy źródłach, pole słów do pominięcia, „Codzienna rutyna” przy „Otwórz wszystkie”, opis zakładki Facebook). Przyciski mają teraz numery 1 i 2. Pliki wtyczki zostają w `wtyczka/`, profil do niej jest w zakładce „JSON”, a okno „Wklej listę linków” nadal przyjmuje oferty z wtyczki.
+- Sprawdzone: składnia skryptu, polecenie dla jednego i dla dwóch profili w przeglądarce (sekcja Facebooka raz, słowa z obu profili), `node szukacz-nieruchomosci/test/znalezione.js` (38, nowe: link z Marketplace rozpoznany po numerze mimo innego adresu), `node baza-ogloszen/test/test.js`, `node szukacz-nieruchomosci/test/ocena.js`. Niesprawdzone: sam przegląd Facebooka przez Claude w Chrome; zadziała dopiero przy prawdziwym szukaniu, z Twoim logowaniem.
+
 ## Aplikacja 1.13 · 2026-12-12: lista zmian z przeglądu zwinięta
 - W zakładce Oferty ramka „Ostatnie sprawdzenie” pokazuje tylko datę, liczbę zmian i przycisk „Pokaż zmiany”. Listę zmian i uwagi z przeglądu rozwijasz sam, a „Zwiń” chowa je z powrotem. Rozwinięta od razu lista zajmowała dużo miejsca nad kartami ogłoszeń.
 - Po odświeżeniu strony lista znowu jest zwinięta. Ramka „Zniknęły z Otodom, do decyzji” zostaje na wierzchu, bo czeka na Twoją decyzję.

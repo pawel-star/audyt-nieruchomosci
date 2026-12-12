@@ -103,6 +103,11 @@ sprawdz(o('https://inwestycja-b.pl/m-7') && o('https://inwestycja-b.pl/m-7') !==
 sprawdz(/NOWE: 1/.test(r.out) && /może to samo co/.test(r.out) && !/ZMIANY CEN/.test(r.out), 'bliski lokal w nowych z dopiskiem „może to samo co”, bez zmian cen', r.out);
 sprawdz(o('https://portal-c.pl/oferta/77') === o('https://inwestycja-a.pl/lokal-12'), 'lokal z identycznym metrażem rozpoznany jako znany');
 
+/* --- Marketplace: to samo ogłoszenie z innymi parametrami w linku jest znane (od szukacza 1.14 Claude przegląda Marketplace) --- */
+r = cli(['dodaj', plik('mp-1.json', [{ url: 'https://www.facebook.com/marketplace/item/1234567890/?ref=search&referral_code=null', zrodlo: 'facebook marketplace', typ: 'dom', miejscowosc: 'Komorniki', cena: '750 000', metraz: '110' }]), '--profil', A]);
+r = cli(['dodaj', plik('mp-2.json', [{ url: 'https://m.facebook.com/marketplace/item/1234567890/', zrodlo: 'facebook marketplace', typ: 'dom', miejscowosc: 'Komorniki', cena: '750 000', metraz: '110' }]), '--profil', A]);
+sprawdz(/NOWE: 0/.test(r.out) && /ZNANE, POMINIĘTE: 1/.test(r.out), 'ogłoszenie z Marketplace rozpoznane po numerze mimo innego adresu', r.out);
+
 /* --- strona czyta te same dane --- */
 const widok = fs.readFileSync(path.join(DANE, 'znalezione-widok.js'), 'utf8');
 sprawdz(/^\/\*.*\*\/\nwindow\.ZNALEZIONE=/.test(widok) && widok.includes('"profile":["' + B + '","' + A + '"]'), 'znalezione-widok.js ma profile ogłoszeń');

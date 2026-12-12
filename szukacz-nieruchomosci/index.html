@@ -282,7 +282,7 @@ a.btn.primary{color:var(--accent-ink)}
 
 <main class="layout" id="view-profil">
 <form id="f" class="form" autocomplete="off" onsubmit="return false">
-<div class="note" style="margin-bottom:14px">Przy każdej sekcji jest przełącznik: <b>musi być spełnione</b> albo <b>może się zmienić</b>. Ogłoszenie, które nie spełnia jednego lub dwóch kryteriów elastycznych, wtyczka i asystent AI pokazują osobno jako „prawie pasuje”. Kryterium oznaczone jako „musi” zawsze odrzuca ogłoszenie.</div>
+<div class="note" style="margin-bottom:14px">Przy każdej sekcji jest przełącznik: <b>musi być spełnione</b> albo <b>może się zmienić</b>. Ogłoszenie, które nie spełnia jednego lub dwóch kryteriów elastycznych, Claude i asystent AI pokazują osobno jako „prawie pasuje”. Kryterium oznaczone jako „musi” zawsze odrzuca ogłoszenie.</div>
 
 <details class="card" open data-sekcja="podstawy">
   <summary><span class="chev"></span>Podstawy <span class="hint">transakcja, typ, rynek</span><label class="tryb" title="Typ nieruchomości i kupno albo wynajem zawsze muszą się zgadzać. Przełącznik dotyczy rynku, źródła ogłoszenia, rodzaju domu. Kliknij, żeby przełączyć. „Musi być spełnione”: ogłoszenie poza widełkami odpada. „Może się zmienić”: ogłoszenie trochę poza widełkami (cena do 15%, metraż i działka do 20%, pokoje i piętro o jeden, rok o 10 lat) albo z jedną cechą niezgodną trafia do „prawie pasuje”, jeśli takich odchyleń ma najwyżej dwa."><input type="checkbox" name="elastyczne" value="podstawy"><span></span></label><span class="n"></span></summary>
@@ -614,7 +614,7 @@ a.btn.primary{color:var(--accent-ink)}
   <div class="body">
     <div class="field"><span class="lbl">Słowa, które muszą wystąpić w ogłoszeniu (wpisz i Enter)</span>
       <div class="chips must" data-chips="slowaMusza"><input type="text" placeholder="np. strych, widok na góry, własność hipoteczna"></div>
-      <span class="help">Wtyczka odrzuci ogłoszenie, jeśli któregoś brakuje. W wyszukiwaniach Google trafiają w cudzysłów.</span></div>
+      <span class="help">Ogłoszenie bez któregoś z nich odpada. W wyszukiwaniach Google trafiają w cudzysłów.</span></div>
     <div class="field"><span class="lbl">Słowa mile widziane (każde daje punkt)</span>
       <div class="chips" data-chips="slowaPlus"><input type="text" placeholder="np. kominek, strych, niski czynsz, od zaraz"></div></div>
     <div class="field"><span class="lbl">Słowa wykluczające (ogłoszenie odpada)</span>
@@ -628,7 +628,7 @@ a.btn.primary{color:var(--accent-ink)}
 <details class="card" open>
   <summary><span class="chev"></span>Źródła poza portalami <span class="hint">grupy FB, biura, strony lokalne</span><span class="n"></span></summary>
   <div class="body">
-    <div class="note">Wpisz adresy grup na Facebooku i stron biur, które już znasz. Grupy może też znaleźć sama wtyczka: w jej okienku kliknij „Skaner grup”, a ona wyszuka grupy dla Twojego miasta, przejdzie je po kolei i oceni posty z ostatnich X dni. Wymaga to zalogowania na Facebooku w Chrome, na Twoim koncie.</div>
+    <div class="note">Wpisz adresy grup na Facebooku i stron biur, które już znasz. Nowych grup szuka też Claude przy „Szukaj nowych ogłoszeń z Claude” i na końcu podaje te, które warto tu dopisać. Grupy przegląda w Chrome, więc musisz być tam zalogowany na Facebooku.</div>
     <div class="row two">
       <div class="field"><label for="grupyFb">Grupy na Facebooku (jeden adres w linii)</label><textarea id="grupyFb" name="grupyFb" placeholder="https://www.facebook.com/groups/mieszkania-krakow&#10;https://www.facebook.com/groups/123456789"></textarea></div>
       <div class="field"><label for="biura">Strony biur nieruchomości i lokalne portale (jeden adres w linii)</label><textarea id="biura" name="biura" placeholder="https://biuro-xyz.pl/oferty&#10;https://ogloszenia.twojemiasto.pl/nieruchomosci"></textarea></div>
@@ -645,7 +645,7 @@ a.btn.primary{color:var(--accent-ink)}
       </div></div>
     <div class="field"><span class="lbl">Grupy na Facebooku do pominięcia: słowo w nazwie grupy (wpisz i Enter)</span>
       <div class="chips excl" data-chips="grupyNie"><input type="text" placeholder="np. oddam, za darmo, praca"></div>
-      <span class="help">Skaner grup nie proponuje i nie przegląda grup, których nazwa zawiera któreś z tych słów. Lista zapisuje się razem z profilem. Pojedyncze grupy odrzucasz krzyżykiem w skanerze, a wtyczka je zapamiętuje.</span></div>
+      <span class="help">Claude przy szukaniu nowych grup pomija grupy, których nazwa zawiera któreś z tych słów. Lista zapisuje się razem z profilem.</span></div>
     <div class="field"><label for="pomijane">Portale, które pomijasz w wyszukiwaniach Google (jedna domena w linii)</label>
       <textarea id="pomijane" name="pomijane" style="min-height:70px">otodom.pl
 olx.pl
@@ -681,19 +681,15 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
         <div class="szprof hidden" id="szukajProfile"></div>
         <button type="button" class="btn primary" id="szukajClaude">Szukaj nowych ogłoszeń z Claude</button>
         <p id="szukajInfo" class="szinfo"></p>
-        <p>Otwiera rozmowę w Claude (zakładka Code). Claude przeszukuje Google, strony biur, zaznaczone źródła i Twoje grupy na Facebooku, zapisuje wszystko na liście znalezionych i pokazuje tylko to, czego jeszcze nie widziałeś. Szuka według tego, co widzisz teraz w formularzu, a inne zaznaczone profile bierze w zapisanej wersji.</p>
+        <p>Otwiera rozmowę w Claude (zakładka Code). Claude przeszukuje Google, strony biur, zaznaczone źródła, Twoje grupy na Facebooku i Marketplace, szuka też nowych grup, zapisuje wszystko na liście znalezionych i pokazuje tylko to, czego jeszcze nie widziałeś. Facebook wymaga Twojego logowania w Chrome. Szuka według tego, co widzisz teraz w formularzu, a inne zaznaczone profile bierze w zapisanej wersji.</p>
         <p>Wyniki trafiają do zakładki <a href="#znalezione">Znalezione</a> u góry strony: numer, data znalezienia, profil i link do każdego ogłoszenia.</p>
       </div>
       <div class="act">
-        <button type="button" class="btn" id="copyProfile">1. Kopiuj profil do wtyczki Chrome (Facebook)</button>
-        <p>Wklej w okienku wtyczki: „Wklej / zmień profil”, potem „Zapisz”. Wtyczka na tej podstawie znajduje grupy na Facebooku, przegląda posty z X dni i ocenia je. Potrzebne Twoje logowanie na Facebooku w Chrome.</p>
+        <button type="button" class="btn" id="copyPrompt">1. Kopiuj prompt do szukania ogłoszeń w internecie</button>
+        <p>Wklej do Claude (także Claude w Chrome) lub ChatGPT z włączonym wyszukiwaniem. Prompt zawiera wszystkie kryteria, zakaz portali z listy, gotowe adresy startowe, Twoje źródła i format odpowiedzi. Facebooka ten prompt nie przegląda, bo wymaga logowania: grupy i Marketplace sprawdza szukanie z Claude. Nie wklejaj tam profilu z zakładki „JSON”, bo asystent nie dostanie listy portali do pominięcia. Podgląd w zakładce „Prompt”.</p>
       </div>
       <div class="act">
-        <button type="button" class="btn" id="copyPrompt">2. Kopiuj prompt do szukania ogłoszeń w internecie</button>
-        <p>Wklej do Claude (także Claude w Chrome) lub ChatGPT z włączonym wyszukiwaniem. Prompt zawiera wszystkie kryteria, zakaz portali z listy, gotowe adresy startowe, Twoje źródła i format odpowiedzi. Nie wklejaj tam profilu JSON z przycisku 1, bo asystent nie dostanie listy portali do pominięcia. Podgląd w zakładce „Prompt”.</p>
-      </div>
-      <div class="act">
-        <button type="button" class="btn ghost" id="dlProfile">3. Zapisz kopię .json (profil i zapisane profile)</button>
+        <button type="button" class="btn ghost" id="dlProfile">2. Zapisz kopię .json (profil i zapisane profile)</button>
         <p>Plik do odtworzenia wszystkiego na innym komputerze albo po wyczyszczeniu przeglądarki.</p>
         <button type="button" class="btn ghost" id="loadFileBtn">Wczytaj kopię z pliku .json</button>
         <input type="file" id="loadFile" accept="application/json,.json" class="hidden">
@@ -712,7 +708,7 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
     <div class="tab" id="tab-prompt"><pre id="prompt"></pre></div>
     <div class="tab" id="tab-json"><pre id="json"></pre></div>
   </div>
-  <div class="note">Ta strona nie ma dostępu do Facebooka ani cudzych serwisów, więc sama nie pobiera ogłoszeń. Robi to wtyczka na Twojej zalogowanej sesji: „Skaner grup” znajduje grupy, przegląda posty z ostatnich X dni i ocenia je według profilu zbudowanego tutaj.</div>
+  <div class="note">Ta strona nie ma dostępu do Facebooka ani cudzych serwisów, więc sama nie pobiera ogłoszeń. Robi to Claude po kliknięciu „Szukaj nowych ogłoszeń z Claude”: Facebook (grupy i Marketplace) przegląda w Twoim Chrome, na Twoim logowaniu, i ocenia ogłoszenia według profilu zbudowanego tutaj.</div>
 </aside>
 </main>
 <main class="bz hidden" id="view-oferty">
@@ -737,11 +733,11 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
   </div>
   <div id="bzLista"></div>
   <details class="card">
-    <summary>Wklej oferty z wtyczki albo listę linków <span class="hint">trafią do bazy przez Claude</span><span class="chev" style="margin-left:auto"></span></summary>
+    <summary>Wklej listę linków <span class="hint">trafią do bazy przez Claude</span><span class="chev" style="margin-left:auto"></span></summary>
     <div class="body">
       <textarea id="ofPaste" placeholder="Wklej to, co skopiowałeś przyciskiem „Kopiuj oferty do aplikacji” we wtyczce, albo linki do ogłoszeń (jeden w linii)."></textarea>
       <div class="btns"><button type="button" class="btn" id="ofDoBazy">Dodaj do bazy przez Claude</button></div>
-      <p class="help" style="margin:0;font-size:12px;color:var(--muted)">Linki trafiają prosto do rozmowy. Oferty z wtyczki zapisuję do pliku w folderze Pobrane, a Claude importuje go do bazy i pyta o możliwe duplikaty.</p>
+      <p class="help" style="margin:0;font-size:12px;color:var(--muted)">Linki trafiają prosto do rozmowy. Przyjmuję też oferty skopiowane z dawnej wtyczki: zapisuję je do pliku w folderze Pobrane, a Claude importuje go do bazy i pyta o możliwe duplikaty.</p>
     </div>
   </details>
   <p class="bz-hint">Notatki przy ogłoszeniu dzielą się na wątpliwości (żółte), rzeczy do sprawdzenia (niebieskie, po sprawdzeniu przekreślone z wynikiem), raporty i pliki (klikalne) oraz inne. Wystarczy napisać zwykłym zdaniem, np. „waham się, bo blisko torów”, „sprawdzić księgę wieczystą”, „raport: ścieżka do pliku”.</p>
@@ -767,14 +763,14 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
 (function(){
 const f=document.getElementById('f');
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const APP={nazwa:'Szukacz nieruchomości',ver:'1.13'};
+const APP={nazwa:'Szukacz nieruchomości',ver:'1.14'};
 $('#ver').textContent='v'+APP.ver;
 const LS_CUR='szukacz.current', LS_PROF='szukacz.profiles', LS_THEME='szukacz.theme';
 /* serwisy pomijane zawsze, niezależnie od profilu: abyhom.pl przekleja stare ogłoszenia z OLX i łapie kliknięcia (ta sama lista co ZABLOKOWANE w znalezione.js) */
 const ZAWSZE_POMIJANE=['abyhom.pl'];
 const pomijaneDomeny=s=>[...new Set([...ZAWSZE_POMIJANE,...(s.pomijane||DEFAULT_POMIJANE)])];
 const DEFAULT_POMIJANE=$('#pomijane').defaultValue.split('\n').map(x=>x.trim()).filter(Boolean);
-// słowa w nazwach grup FB, które skaner pomija (te same co domyślne we wtyczce)
+// słowa w nazwach grup FB, które Claude pomija przy szukaniu nowych grup (te same co domyślne w dawnej wtyczce)
 const GRUPY_NIE_DOMYSLNE=['oddam','oddaję','za darmo','gratis','praca','zatrudnię','ubrania','ciuchy','motoryzacja','zwierzęta','zgubione','znalezione'];
 const SEKCJE={podstawy:'podstawy',lokalizacja:'lokalizacja',cena:'cena',powierzchnia:'powierzchnia',budynek:'budynek i stan',udogodnienia:'udogodnienia',dzialka:'działka',okolica:'okolica',ogloszenie:'wymagania wobec ogłoszenia'};
 
@@ -920,7 +916,7 @@ function buildSearches(s){
     .forEach(q=>fb.push({t:'Znajdź grupy: '+q,u:fbG(q),tag:'grupy'}));
   // grupy mieszkańców: właściciele często wystawiają dom tam, a nie w grupach z ogłoszeniami
   [m,...dz.slice(0,3)].forEach(x=>fb.push({t:'Znajdź grupy mieszkańców: '+x,u:fbG(x+' mieszkańcy'),tag:'grupy'}));
-  // Marketplace: wtyczka ocenia karty ogłoszeń na liście wyników („Skanuj tę stronę”)
+  // Marketplace: te same adresy dostaje Claude w poleceniu szukania (facebookTekst())
   fb.push({t:'Marketplace: '+tw[0]+' '+m,u:'https://www.facebook.com/marketplace/search/?query='+enc(tw[0]+' '+m),tag:'marketplace'});
   fb.push({t:'Marketplace: '+(wyn?'nieruchomości na wynajem':'nieruchomości na sprzedaż')+' (okolica ustawiona w Marketplace)',u:'https://www.facebook.com/marketplace/category/'+(wyn?'propertyrentals':'propertyforsale'),tag:'marketplace'});
   fb.push({t:'Posty: '+tw[0]+' '+m+(must?' '+must:''),u:fbP(tw[0]+' '+m+(must?' '+must:'')),tag:'posty'});
@@ -928,7 +924,7 @@ function buildSearches(s){
   dz.slice(0,6).forEach(d=>fb.push({t:'Posty: '+tw[0]+' '+d,u:fbP(tw[0]+' '+d+' '+m),tag:'posty'}));
   fb.push({t:'Google po Facebooku: '+tw[1]+' '+m,u:g('site:facebook.com/groups '+tw[1]+' '+m+(must?' '+must:''),s),tag:'google'});
   (s.grupyFb||[]).forEach(u=>{const id=groupIdFromUrl(u);if(id)fb.push({t:'Szukaj w grupie '+id+': '+tw[0],u:'https://www.facebook.com/groups/'+id+'/search/?q='+enc(tw[0]+(dz[0]?' '+dz[0]:'')),tag:'moja grupa'});});
-  groups.push({title:'Facebook',items:fb,note:'Te linki otwierają wyszukiwarkę Facebooka, więc musisz być zalogowany w tej przeglądarce. Google nie widzi postów z prywatnych grup, dlatego grup szukasz tutaj, a ogłoszenia w nich ocenia wtyczka.'});
+  groups.push({title:'Facebook',items:fb,note:'Te linki otwierają wyszukiwarkę Facebooka, więc musisz być zalogowany w tej przeglądarce. Google nie widzi postów z prywatnych grup. Te same wyszukiwania grup i Marketplace robi Claude przy „Szukaj nowych ogłoszeń z Claude”.'});
 
   // biura i strony lokalne
   const b=[];
@@ -976,7 +972,7 @@ function renderSources(s){
     o.appendChild(d);};
   mk('Grupy na Facebooku',s.grupyFb,'Brak. Dodaj adresy w sekcji „Źródła poza portalami” albo znajdź grupy przez wyszukiwania obok.');
   mk('Biura i strony lokalne',s.biura,'Brak. Mapa Google w zakładce Wyszukiwania pokaże biura z okolicy, wklej tu adresy ich stron z ofertami.');
-  const n=document.createElement('div');n.className='note';n.innerHTML='Codzienna rutyna: otwórz wszystkie źródła, na każdej karcie kliknij wtyczkę i <b>Skanuj</b>. Dopasowane ogłoszenia dostaną zieloną ramkę i punkty.';o.appendChild(n);
+  const n=document.createElement('div');n.className='note';n.innerHTML='Te linki są do ręcznego przeglądania. Przycisk <b>Szukaj nowych ogłoszeń z Claude</b> przejdzie te źródła za Ciebie i zapisze wyniki w zakładce Znalezione.';o.appendChild(n);
 }
 
 /* ---------- prompt dla asystenta AI ---------- */
@@ -1066,6 +1062,22 @@ function scalDoSzukania(lista){
     if(!gr.every(s=>s.odkogo===gr[0].odkogo))delete m.odkogo;
     return m;
   });
+}
+/* Facebook dla szukania z Claude (od 1.14): zapytania do wyszukiwarki grup, Marketplace i słowa, po których Claude
+   pomija grupy. Idzie tylko do polecenia dla Claude Code, nie do promptu do kopiowania: Facebook wymaga logowania w Chrome.
+   grupy: stany do wyszukiwań jak w zrodlaTekst(); lista: profile, z których biorę słowa do pominięcia (suma) */
+function facebookTekst(grupy,lista){
+  const zap=[],mp=[];
+  grupy.forEach(s=>buildSearches(s).filter(g=>g.title==='Facebook').flatMap(g=>g.items).forEach(i=>{
+    if(i.tag==='grupy'){const q=new URL(i.u).searchParams.get('q');if(q&&!zap.includes(q))zap.push(q);}
+    else if(i.tag==='marketplace'&&!mp.some(x=>x.u===i.u))mp.push(i);}));
+  if(!zap.length&&!mp.length)return '';
+  const nie=[...new Set(lista.flatMap(s=>Array.isArray(s.grupyNie)?s.grupyNie:GRUPY_NIE_DOMYSLNE))];
+  const L=['FACEBOOK: NOWE GRUPY I MARKETPLACE (Claude w Chrome, tylko czytasz)'];
+  if(zap.length)L.push('Szukaj nowych grup pod adresem https://www.facebook.com/search/groups/?q=<zapytanie>, zapytania:\n- '+zap.join('\n- '));
+  if(nie.length)L.push('Pomiń grupy, które mają w nazwie: '+nie.join(', ')+'.');
+  if(mp.length)L.push('Marketplace:\n- '+mp.map(i=>i.t.replace(/^Marketplace:\s*/,'')+': '+i.u).join('\n- '));
+  return L.join('\n');
 }
 // lista: [{n:nazwa, s:stan}]; kryteria wspólne raz, potem to, czym profile się różnią
 function buildPromptMulti(lista){
@@ -1262,11 +1274,11 @@ function initBaza(){
   $('#bzQ').oninput=bzRysuj;$('#bzPod').oninput=$('#bzPdo').oninput=bzRysuj;
   $('#bzSort').onchange=()=>{pamiec.set('baza.sort',$('#bzSort').value);bzRysuj();};
   $('#ofDoBazy').onclick=()=>{
-    const t=$('#ofPaste').value.trim();if(!t){toast('Wklej oferty z wtyczki albo linki.');return;}
+    const t=$('#ofPaste').value.trim();if(!t){toast('Wklej linki do ogłoszeń.');return;}
     let arr=null;try{const j=JSON.parse(t);arr=Array.isArray(j)?j:(j.oferty||j.results||[j]);}catch(e){}
     if(arr&&arr.length){doBazyPlikiem(arr,'oferty-z-wtyczki-'+dzien()+'.json','oferty z wtyczki');$('#ofPaste').value='';return;}
     const linki=t.split(/\s+/).filter(l=>/^https?:\/\//.test(l));
-    if(!linki.length){toast('Nie rozpoznałem ofert. Wklej JSON z wtyczki albo linki, jeden w linii.');return;}
+    if(!linki.length){toast('Nie rozpoznałem linków. Wklej je po jednym w linii.');return;}
     $('#ofPaste').value='';location.href=doClaude('Dodaj do bazy ogłoszeń:\n'+linki.join('\n'));
   };
   bzPrzenies();
@@ -1345,7 +1357,6 @@ function wczytajKopie(obj){
 
 /* ---------- przyciski ---------- */
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800);}
-$('#copyProfile').onclick=async()=>{const txt=JSON.stringify(profile(readState()));try{await navigator.clipboard.writeText(txt);toast('Profil skopiowany. Otwórz okienko wtyczki w Chrome, kliknij „Wklej / zmień profil” i wklej.');}catch(e){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('Profil skopiowany.');}};
 /* ---------- szukanie przez Claude: rozmowa w zakładce Code z kryteriami z formularza ---------- */
 // gdy lista profili stoi na pustej pozycji, a formularz jest dokładnie zapisanym profilem, to jest ten profil
 function nazwaProfilu(){const n=$('#profileSel').value||$('#profileName').value.trim();if(n)return n;
@@ -1378,9 +1389,10 @@ $('#szukajClaude').onclick=()=>{
   if(st==='bez'&&!n&&confirm('Ten profil nie ma nazwy. Zapisać go teraz? Bez nazwy Claude nie odróżni go od innych profili.')){$('#saveProfile').click();n=nazwaProfilu();}
   const inne=inneDoSzukania(), zap=loadProfiles();
   const lista=[{n:n||'bez nazwy',s:readState()},...inne.map(x=>({n:x,s:zap[x]}))];
-  const q=lista.length>1
+  const stany=lista.map(x=>x.s), fb=facebookTekst(lista.length>1?scalDoSzukania(stany):stany,stany);
+  const q=(lista.length>1
     ?'Szukacz: szukaj nowych ogłoszeń. Profile: '+lista.map(x=>'„'+x.n+'”').join(', ')+'.\n\nKryteria z profili szukacza (każde źródło raz, ogłoszenie pasuje do jednego albo drugiego profilu):\n\n'+buildPromptMulti(lista)
-    :'Szukacz: szukaj nowych ogłoszeń. Profil: „'+(n||'bez nazwy')+'”.\n\nKryteria z formularza szukacza:\n\n'+buildPrompt(readState());
+    :'Szukacz: szukaj nowych ogłoszeń. Profil: „'+(n||'bez nazwy')+'”.\n\nKryteria z formularza szukacza:\n\n'+buildPrompt(readState()))+(fb?'\n\n'+fb:'');
   const folder=location.protocol==='file:'?decodeURIComponent(new URL('..',location.href).pathname).replace(/\/$/,''):'';
   location.href='claude://code/new?'+(folder?'folder='+encodeURIComponent(folder)+'&':'')+'q='+encodeURIComponent(q);
   pokazStanProfilu();

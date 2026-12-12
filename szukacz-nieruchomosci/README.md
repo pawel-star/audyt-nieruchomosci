@@ -2,16 +2,17 @@
 
 Katalog: `Projekty/audyt-nieruchomosci/szukacz-nieruchomosci`. Wersje: aplikacja w nagłówku (`APP.ver`), wtyczka w `manifest.json`; historia w `CHANGELOG.md`. Zapis rozmowy, w której powstało narzędzie, leży w `czat/`.
 
-Trzy elementy, które pracują razem:
+Elementy, które pracują razem:
 
 1. **Aplikacja** (`index.html`): budujesz profil poszukiwanej nieruchomości z filtrów i własnych kryteriów. Dostajesz gotowe wyszukiwania w grupach na Facebooku, w Google (z pominięciem Otodom, OLX i innych portali), na mapie biur z okolicy oraz w nietypowych źródłach (spółdzielnie, licytacje komornicze, przetargi gminne, syndycy).
-2. **Wtyczka Chrome** (`wtyczka/`): ma dwa tryby.
+2. **Szukanie z Claude** (przycisk „Szukaj nowych ogłoszeń z Claude”): otwiera rozmowę w aplikacji Claude, w zakładce Code. Claude przeszukuje Google, strony biur, zaznaczone źródła, Twoje grupy na Facebooku i Marketplace, szuka nowych grup, zapisuje wyniki w zakładce Znalezione i pokazuje tylko to, czego jeszcze nie widziałeś. Opis niżej, w „Facebook w szukaniu z Claude”.
+3. **Dawna wtyczka Chrome** (`wtyczka/`): od wersji 1.14 strona już do niej nie kieruje, bo grupy i Marketplace przegląda szukanie z Claude. Pliki zostają, gdybyś chciał jej użyć; profil do wklejenia w wtyczce jest w zakładce „JSON”. Ma dwa tryby.
    - **Skaner grup** (przycisk w okienku wtyczki): sam znajduje grupy dla Twojego miasta, a potem po kolei otwiera grupy z listy, przewija posty z ostatnich X dni, ocenia je według profilu i zbiera w jednej tabeli z filtrami i eksportem do CSV. Pamięta, co już widział, więc kolejny przebieg pokazuje tylko nowe.
    - **Skanuj tę stronę**: na dowolnej otwartej stronie (grupa, strona biura) ocenia widoczne ogłoszenia i zaznacza je ramką.
 
-3. **Prompt dla asystenta AI** (przycisk 2 w aplikacji): tekst do wklejenia w Claude, Claude w Chrome albo ChatGPT z wyszukiwaniem. Zawiera wszystkie kryteria, zakaz portali z listy, gotowe adresy startowe i format odpowiedzi. Do asystenta wklejaj ten prompt, nie profil JSON, bo JSON nie niesie listy portali do pominięcia i asystent pójdzie na Otodom.
+4. **Prompt dla asystenta AI** (przycisk „1. Kopiuj prompt” w aplikacji): tekst do wklejenia w Claude, Claude w Chrome albo ChatGPT z wyszukiwaniem. Zawiera wszystkie kryteria, zakaz portali z listy, gotowe adresy startowe i format odpowiedzi. Facebooka nie przegląda, bo ten wymaga logowania. Do asystenta wklejaj ten prompt, nie profil JSON, bo JSON nie niesie listy portali do pominięcia i asystent pójdzie na Otodom.
 
-Strona w przeglądarce nie ma dostępu do Facebooka ani cudzych serwisów, więc samo pobieranie ogłoszeń robi wtyczka w Twojej zalogowanej sesji. Aplikacja nic nie wysyła na zewnątrz, profile trzyma lokalnie w przeglądarce.
+Strona w przeglądarce nie ma dostępu do Facebooka ani cudzych serwisów, więc samo pobieranie ogłoszeń robi Claude, a Facebooka przegląda w Twoim Chrome, na Twoim logowaniu. Aplikacja nic nie wysyła na zewnątrz, profile trzyma lokalnie w przeglądarce.
 
 ## Uruchomienie aplikacji
 
@@ -25,6 +26,8 @@ i wejdź na `http://localhost:8768`.
 
 ## Instalacja wtyczki
 
+Potrzebna tylko, jeśli nadal chcesz używać dawnej wtyczki. Szukanie z Claude jej nie wymaga.
+
 1. W Chrome wejdź na `chrome://extensions`.
 2. Włącz „Tryb dewelopera” (prawy górny róg).
 3. Kliknij „Załaduj rozpakowane” i wskaż folder `szukacz-nieruchomosci/wtyczka`.
@@ -32,7 +35,7 @@ i wejdź na `http://localhost:8768`.
 
 ## Logowanie do Facebooka
 
-Skaner korzysta z Twojej zalogowanej sesji w Chrome. Zaloguj się sam na facebook.com w tej samej przeglądarce, w której jest wtyczka. Wtyczka nie zna hasła i nigdzie go nie wysyła. Jeśli nie jesteś zalogowany, skaner pokaże to na górze strony i zatrzyma się przy pierwszej grupie.
+Szukanie z Claude (przez Claude w Chrome) i skaner wtyczki korzystają z Twojej zalogowanej sesji w Chrome. Zaloguj się sam na facebook.com w tej przeglądarce. Wtyczka nie zna hasła i nigdzie go nie wysyła. Jeśli nie jesteś zalogowany, skaner pokaże to na górze strony i zatrzyma się przy pierwszej grupie.
 
 Posty w prywatnych grupach widzisz dopiero po dołączeniu. Skaner nie wysyła próśb o dołączenie, to robisz sam.
 
@@ -51,14 +54,13 @@ Posty w prywatnych grupach widzisz dopiero po dołączeniu. Skaner nie wysyła p
 
 Facebook nie lubi automatów. Skaner przewija jak człowiek i robi przerwy, ale trzymaj rozsądne liczby: kilka, kilkanaście grup na przebieg, jeden lub dwa przebiegi dziennie. Przy setkach grup Facebook może czasowo ograniczyć konto.
 
-## Praca krok po kroku (tryb ręczny)
+## Praca krok po kroku
 
-1. W aplikacji wypełnij filtry. Minimum to miasto. Im więcej liczb (cena, metraż, pokoje, piętro), tym ostrzej wtyczka odsiewa.
-2. W sekcji „Własne kryteria” wpisz słowa wymagane, mile widziane i wykluczające. Wymagane trafiają w cudzysłów do Google, a we wtyczce brak takiego słowa odrzuca ogłoszenie.
-3. Kliknij „Kopiuj profil do wtyczki”. Otwórz okienko wtyczki, kliknij „Wklej / zmień profil”, wklej, zapisz.
-4. W panelu „Wyszukiwania” otwórz linki z sekcji Facebook. Znajdziesz grupy, dołącz do nich i wklej ich adresy w sekcji „Źródła poza portalami”. Podobnie z biurami: mapa Google pokaże biura z okolicy, wklej adresy stron z ich ofertami.
-5. Zapisz profil pod nazwą (góra strony). Możesz mieć kilka, np. osobno kupno i wynajem.
-6. Codziennie: zakładka „Twoje źródła”, „Otwórz wszystkie”. Na każdej karcie kliknij wtyczkę i „Skanuj tę stronę”. Na Facebooku możesz włączyć „skanuj sam”, wtedy ocenia posty w trakcie przewijania.
+1. W aplikacji wypełnij filtry. Minimum to miasto. Im więcej liczb (cena, metraż, pokoje, piętro), tym ostrzej Claude odsiewa.
+2. W sekcji „Własne kryteria” wpisz słowa wymagane, mile widziane i wykluczające. Wymagane trafiają w cudzysłów do Google, a ogłoszenie bez takiego słowa odpada.
+3. Zapisz profil pod nazwą (góra strony). Możesz mieć kilka, np. osobno kupno i wynajem.
+4. Kliknij „Szukaj nowych ogłoszeń z Claude”. Wyniki zobaczysz w zakładce Znalezione. Nowe grupy z Facebooka, które Claude poda w podsumowaniu, dopisz w sekcji „Źródła poza portalami”, jeśli są dobre.
+5. Ręcznie: w panelu „Wyszukiwania” są te same linki (Facebook, Google, mapa biur), a zakładka „Twoje źródła” i „Otwórz wszystkie” otwiera Twoje źródła w kartach.
 
 ## Szukanie z Claude kilkoma profilami naraz
 
@@ -69,7 +71,17 @@ Claude dostaje wtedy jedno polecenie: kryteria wspólne raz, potem dla każdego 
 - Profil z formularza idzie w takiej wersji, jaką widzisz; pozostałe w wersji zapisanej.
 - Zaznaczenie pamięta przeglądarka, także po przełączeniu profilu u góry. Żeby wrócić do jednego profilu, odznacz pozostałe.
 - Profile o tym samym typie i miejscu dzielą wyszukiwania: miejscowości, źródła, grupy i biura się sumują, a filtr wieku ogłoszeń bierze najdłuższy okres. Profile różnego typu albo z różnych miast dostają osobne adresy startowe.
-- Przycisk „2. Kopiuj prompt” i zakładka „Prompt” nadal dotyczą jednego profilu, tego z formularza.
+- Facebook (nowe grupy i Marketplace) też idzie raz dla wszystkich profili.
+- Przycisk „1. Kopiuj prompt” i zakładka „Prompt” nadal dotyczą jednego profilu, tego z formularza.
+
+## Facebook w szukaniu z Claude
+
+Od wersji 1.14 Claude przy „Szukaj nowych ogłoszeń z Claude” robi to, co wcześniej robiła wtyczka:
+- przegląda grupy z Twojego profilu (posty z ostatnich dni, najwyżej 7);
+- szuka nowych grup tymi samymi zapytaniami co skaner wtyczki (typ nieruchomości i miasto, „nieruchomości”, „ogłoszenia”, „bez pośredników”, grupy mieszkańców) i pomija te ze słowami z listy „Grupy na Facebooku do pominięcia”. Grupy, które da się przeczytać bez dołączania, od razu przegląda, a na końcu podaje Ci listę nowych grup do dopisania w profilu;
+- przegląda Marketplace: wyszukiwanie dla typu i miasta oraz kategorię nieruchomości (z okolicą ustawioną w Marketplace) i otwiera ogłoszenia, które pasują do profilu.
+
+Claude tylko czyta: nie dołącza do grup, nie komentuje, nie pisze wiadomości. Potrzebny jest Claude w Chrome i Twoje logowanie na Facebooku w tym Chrome. Bez tego Claude pomija Facebooka i pisze o tym w podsumowaniu.
 
 ## Oferty i Znalezione (zakładki u góry)
 
@@ -77,7 +89,7 @@ Przełącznik u góry aplikacji ma trzy zakładki: „Profil wyszukiwania”, �
 
 **Oferty** to baza ogłoszeń (`../baza-ogloszen/`): domy, które przeglądasz świadomie, ze statusem, historią cen i notatkami. Opis statusów i notatek jest w `baza-ogloszen/README.md`. Strona tylko pokazuje bazę; każda zmiana idzie przez rozmowę z Claude, który uruchamia `baza.js`. „+ Dodaj ogłoszenie”, „Zmień status”, „Dodaj notatkę” i „Sprawdź zmiany w ogłoszeniach” otwierają taką rozmowę z gotowym początkiem polecenia. Do bazy trafiają też ogłoszenia spoza szukacza: wystarczy podać Claude link albo opis. Po zmianie kliknij „Odśwież”.
 
-- **Z wtyczki.** W Skanerze „Kopiuj oferty do aplikacji”, potem w zakładce Oferty pole „Wklej oferty z wtyczki albo listę linków” i „Dodaj do bazy przez Claude”. Linki idą prosto do rozmowy, a oferty z wtyczki strona zapisuje do pliku w Pobranych, który Claude importuje (`baza.js import`).
+- **Z dawnej wtyczki.** W Skanerze „Kopiuj oferty do aplikacji”, potem w zakładce Oferty pole „Wklej listę linków” (przyjmuje też oferty z wtyczki) i „Dodaj do bazy przez Claude”. Linki idą prosto do rozmowy, a oferty z wtyczki strona zapisuje do pliku w Pobranych, który Claude importuje (`baza.js import`).
 - **Dawne oferty z przeglądarki.** Do wersji 1.7 zakładka Oferty trzymała katalog w pamięci przeglądarki, z formularzem i własnymi statusami. Jeśli coś tam zostało, zakładka pokazuje ramkę „Przenieś do bazy przez Claude”. Statusy przechodzą tak: nowe → Nowe, do umówienia → Do kontaktu, przygotować raport → Analiza wstępna, czekam na spotkanie i po wizycie → Wizja lokalna, do decyzji → Zainteresowany, odpada → Niezainteresowany. Po imporcie usuń je z przeglądarki przyciskiem w tej samej ramce.
 
 **Znalezione** to wszystko, co przyniosło szukanie przyciskiem „Szukaj nowych ogłoszeń z Claude”, także słabe i odrzucone (`znalezione.js`, dane w `dane/znalezione.json`). Każde ma numer `Z…`, datę znalezienia, profil, którym je znaleziono, i link. W polu szukania wpisz „Z10” albo „10”, żeby od razu znaleźć ogłoszenie, o którym Claude pisał w rozmowie. Przy ogłoszeniu jest „Dodaj do bazy” albo numer w bazie, jeśli już tam jest.
@@ -93,7 +105,7 @@ Zakładkę można otworzyć wprost z adresu: `index.html#oferty`, `index.html#zn
 
 ## Kopia zapasowa
 
-Przycisk „3. Zapisz kopię .json” zapisuje w jednym pliku bieżący profil i wszystkie zapisane profile. „Wczytaj kopię z pliku .json” odtwarza to na innym komputerze lub po wyczyszczeniu przeglądarki; profile dopisuje, nie kasuje istniejących. Ten sam przycisk wczyta też stary plik z samym profilem. Oferty ze starej kopii (sprzed 1.8) trafiają do ramki „Przenieś do bazy” w zakładce Oferty. Bazy ogłoszeń i listy znalezionych ta kopia nie obejmuje: one leżą w plikach (`baza-ogloszen/dane/`, `szukacz-nieruchomosci/dane/`), a skrypty same robią ich kopie przy każdym zapisie.
+Przycisk „2. Zapisz kopię .json” zapisuje w jednym pliku bieżący profil i wszystkie zapisane profile. „Wczytaj kopię z pliku .json” odtwarza to na innym komputerze lub po wyczyszczeniu przeglądarki; profile dopisuje, nie kasuje istniejących. Ten sam przycisk wczyta też stary plik z samym profilem. Oferty ze starej kopii (sprzed 1.8) trafiają do ramki „Przenieś do bazy” w zakładce Oferty. Bazy ogłoszeń i listy znalezionych ta kopia nie obejmuje: one leżą w plikach (`baza-ogloszen/dane/`, `szukacz-nieruchomosci/dane/`), a skrypty same robią ich kopie przy każdym zapisie.
 
 ## Kryteria: „musi być spełnione” albo „może się zmienić”
 
