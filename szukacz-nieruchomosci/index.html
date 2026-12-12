@@ -1164,6 +1164,14 @@ function bzPasek(){
   mk('wszystkie','Wszystkie',BZL.length);
   BZ_ST.forEach(([k,l])=>mk(k,l,BZL.filter(o=>o.status===k).length,bzKolor(k)));
 }
+// zmiany z przeglądów jednego ogłoszenia: zapisane w nim (od bazy 1.6) oraz, dla wcześniejszych przeglądów, odczytane z listy ostatnich przeglądów
+function bzZmianyPrzegladow(o){
+  const w=[],byly=new Set(),dodaj=(data,t)=>{const k=data+'|'+t;if(!byly.has(k)){byly.add(k);w.push({data,t});}};
+  (o.historiaPrzegladow||[]).forEach(h=>(h.zmiany||[]).forEach(t=>dodaj(h.data,t)));
+  const re=new RegExp('^#'+o.nr+' [^:]*: ');
+  ((BZ&&BZ.przeglady)||[]).forEach(p=>(p.zmiany||[]).forEach(z=>{if(!re.test(z))return;const t=z.replace(re,'');if(!/^nowe ogłoszenie w bazie/.test(t))dodaj(p.data,t);}));
+  return w.sort((a,b)=>String(a.data).localeCompare(String(b.data)));
+}
 function bzKarta(o){
   const h=o.historiaCen||[];let zm='';
   if(h.length>1&&h[0].cena&&o.cena){const pr=100*(o.cena-h[0].cena)/h[0].cena;
@@ -1185,12 +1193,13 @@ function bzKarta(o){
   const ozn=(otwarte('waham')?'<span class="ozn w" title="otwarte wątpliwości">⚠ '+otwarte('waham')+'</span>':'')+
     (otwarte('sprawdzic')?'<span class="ozn s" title="do sprawdzenia">☐ '+otwarte('sprawdzic')+'</span>':'')+
     (N.some(n=>n.rodzaj==='raport')?'<span class="ozn r" title="jest raport">📄</span>':'');
-  const kto=bzKto(o);
-  const hist='<details><summary>Historia i szczegóły</summary><ul>'+
+  const kto=bzKto(o), zp=bzZmianyPrzegladow(o);
+  const hist='<details><summary>Historia i szczegóły'+(zp.length?' · zmiany z przeglądów: '+zp.length:'')+'</summary><ul>'+
     (o.tytul?'<li>Tytuł: '+escH(o.tytul)+'</li>':'')+
     (o.ogloszeniodawca?'<li>Ogłoszeniodawca: '+escH(o.ogloszeniodawca)+'</li>':'')+
     '<li>Ceny: '+(h.length?h.map(x=>escH(x.data+' '+zlH(x.cena))).join(' → '):'brak')+'</li>'+
     '<li>Statusy: '+(o.historiaStatusow||[]).map(x=>escH(x.data+' '+bzEtyk(x.status)+(x.powod?' ('+x.powod+')':''))).join(' → ')+'</li>'+
+    (zp.length?'<li>Zmiany z przeglądów:<ul>'+zp.map(x=>'<li>'+escH(x.data+': '+x.t)+'</li>').join('')+'</ul></li>':'')+
     (o.linki||[]).map(l=>'<li>'+escH(l.zrodlo)+', dodany '+escH(l.dodano)+': '+escH(l.url)+'</li>').join('')+'</ul></details>';
   const pr=bzPrio(o);
   return '<article class="bzk" style="--c:'+bzKolor(o.status)+'">'+

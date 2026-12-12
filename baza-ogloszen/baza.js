@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const WERSJA = '1.5';
+const WERSJA = '1.6';
 const KATALOG = process.env.BAZA_DANE || path.join(__dirname, 'dane');
 const PLIK = path.join(KATALOG, 'baza.json');
 const WIDOK = path.join(KATALOG, 'baza-widok.js');
@@ -584,10 +584,14 @@ function przegladKoniec(b, uwagi) {
     const s = stare.get(o.nr);
     const kto = '#' + o.nr + ' ' + (o.miejscowosc || 'bez miejscowości');
     if (!s) { zm.push(kto + ': nowe ogłoszenie w bazie (' + zl(o.cena) + ')'); return; }
-    if (o.cena !== s.cena) zm.push(kto + ': cena ' + zl(s.cena) + ' → ' + zl(o.cena) + (s.cena && o.cena ? ' (' + proc(100 * (o.cena - s.cena) / s.cena) + ')' : ''));
-    if (o.status !== s.status) zm.push(kto + ': status ' + etykieta(s.status) + ' → ' + etykieta(o.status));
-    o.linki.slice(s.linki).forEach(l => zm.push(kto + ': ten sam dom w nowym ogłoszeniu (' + l.zrodlo + ')'));
-    o.notatki.filter(n => n.nr > s.notatki).forEach(n => zm.push(kto + ': ' + n.tekst.replace(/^Przegląd:\s*/, '').replace(/\. Sprawdź, czy dom jest sprzedany.*$/, '.')));
+    const t = [];
+    if (o.cena !== s.cena) t.push('cena ' + zl(s.cena) + ' → ' + zl(o.cena) + (s.cena && o.cena ? ' (' + proc(100 * (o.cena - s.cena) / s.cena) + ')' : ''));
+    if (o.status !== s.status) t.push('status ' + etykieta(s.status) + ' → ' + etykieta(o.status));
+    o.linki.slice(s.linki).forEach(l => t.push('ten sam dom w nowym ogłoszeniu (' + l.zrodlo + ')'));
+    o.notatki.filter(n => n.nr > s.notatki).forEach(n => t.push(n.tekst.replace(/^Przegląd:\s*/, '').replace(/\. Sprawdź, czy dom jest sprzedany.*$/, '.')));
+    t.forEach(x => zm.push(kto + ': ' + x));
+    // od 1.6 zmiany z przeglądu zostają też w ogłoszeniu: lista przeglądów trzyma tylko 20 ostatnich, a strona pokazuje je w historii karty
+    if (t.length) o.historiaPrzegladow = (o.historiaPrzegladow || []).concat([{ data: p.data, zmiany: t }]);
   });
   const doDecyzji = b.ogloszenia.filter(o => aktywny(o) && otwarteZnikniecie(o).length);
   const wpis = { data: p.data, start: p.start, koniec: new Date().toISOString(), zmiany: zm };
@@ -643,6 +647,7 @@ function pokaz(r) {
   r.linki.forEach(l => L.push('  link (' + l.zrodlo + ', ' + l.dodano + '): ' + l.url));
   if (r.historiaCen.length > 1) L.push('  historia cen: ' + r.historiaCen.map(h => h.data + ' ' + zl(h.cena)).join(' → '));
   L.push('  historia statusów: ' + r.historiaStatusow.map(h => h.data + ' ' + etykieta(h.status) + (h.powod ? ' (' + h.powod + ')' : '')).join(' → '));
+  if ((r.historiaPrzegladow || []).length) L.push('  zmiany z przeglądów: ' + r.historiaPrzegladow.map(h => h.data + ' ' + h.zmiany.join('; ')).join(' · '));
   RODZAJE.forEach(([k, et]) => {
     const g = r.notatki.filter(n => n.rodzaj === k);
     if (!g.length) return;
@@ -862,5 +867,5 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 } else {
-  module.exports = { main, parseKwota, parseLiczba, normUrl, idOgloszenia, zrodloZUrl, porownaj, pietro, oczysc, zOtodom, kodStatusu, dodajDoBazy, importuj, linkRaportu, przegladStart, przegladKoniec, STATUSY, RODZAJE };
+  module.exports = { main, parseKwota, parseLiczba, normUrl, idOgloszenia, zrodloZUrl, porownaj, pietro, oczysc, zOtodom, kodStatusu, dodajDoBazy, importuj, linkRaportu, przegladStart, przegladKoniec, pokaz, STATUSY, RODZAJE };
 }

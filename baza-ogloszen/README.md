@@ -52,7 +52,8 @@ Przycisk „Sprawdź zmiany w ogłoszeniach” na górze strony otwiera rozmowę
 - szuka tego samego domu w innych ogłoszeniach: na Otodom, OLX, Adresowo, okolica.pl i innych portalach, także jako nowego ogłoszenia na tym samym portalu,
 - zapisuje zmiany cen w historii, a rezerwacje jako notatki,
 - zniknięcie ogłoszenia zapisuje jako punkt „Do sprawdzenia”, a nie zmienia statusu sam,
-- na koniec podaje listę zmian w rozmowie, a ta sama lista pojawia się na górze strony po „Odśwież”.
+- na koniec podaje listę zmian w rozmowie, a ta sama lista pojawia się na górze strony po „Odśwież” (zwinięta pod przyciskiem „Pokaż zmiany”),
+- każdą zmianę zapisuje też w samym ogłoszeniu: na karcie, w „Historii i szczegółach”, stoi lista „Zmiany z przeglądów” z datami, a nagłówek tej części mówi, ile ich było. Lista na górze strony pokazuje tylko ostatni przegląd, historia karty wszystkie (przeglądy sprzed wersji 1.6 strona odczytuje z 20 ostatnich zapisanych).
 
 Ogłoszenia, które zniknęły, stoją na górze zakładki Oferty w pomarańczowej ramce „Zniknęły z Otodom, do decyzji”, z linkiem do sprawdzenia i dwoma przyciskami: „Nieaktualne” zmienia status, „Nadal jest” zamyka punkt i zostawia status bez zmian. Ramka znika, gdy rozstrzygniesz wszystkie.
 

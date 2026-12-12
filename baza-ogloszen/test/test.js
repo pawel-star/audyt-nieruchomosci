@@ -255,6 +255,11 @@ sprawdz(!/#2 /.test(r.out.split('\n').slice(1).join('\n')) && /nieaktualne 1/.te
     /#4 Olx: cena 700 000 zł → 650 000 zł/.test(t2) && /#4 Olx: ten sam dom w nowym ogłoszeniu \(adresowo\)/.test(t2) && /#6 Nowe: nowe ogłoszenie w bazie/.test(t2), '45. przegląd: lista zmian na koniec', t2);
   sprawdz(/ZNIKNĘŁY, DO DECYZJI[\s\S]*#2 Znika, 500 000 zł · notatka nr 1/.test(t2) && !/#2 Znika: [^\n]*Sprawdź/.test(t2), '60. koniec przeglądu: lista zniknętych do decyzji', t2);
   sprawdz(pb.przeglady.length === 1 && !pb.przegladTrwa && pb.przeglady[0].uwagi === 'OLX nie dało się otworzyć', '46. przegląd zapisany do pokazania na stronie');
+  const hp = n => JSON.stringify(pb.ogloszenia[n].historiaPrzegladow || null);
+  sprawdz(hp(0) === JSON.stringify([{ data: '2026-11-20', zmiany: ['cena 600 000 zł → 570 000 zł (−5,0%)'] }]) &&
+    /ten sam dom w nowym ogłoszeniu \(adresowo\)/.test(hp(3)) && /zniknęło/.test(hp(1)) && hp(2) === 'null' && hp(5) === 'null',
+    '64. zmiany z przeglądu zapisane w historii ogłoszenia (bez zmian i nowe ogłoszenie: nic)', [0, 1, 2, 3, 5].map(hp).join('\n'));
+  sprawdz(/zmiany z przeglądów: 2026-11-20 cena 600 000 zł → 570 000 zł/.test(B.pokaz(pb.ogloszenia[0])), '65. pokaz wypisuje zmiany z przeglądów', B.pokaz(pb.ogloszenia[0]));
   let bl = '';
   try { B.przegladKoniec(pb); } catch (e) { bl = e.message; }
   sprawdz(/Nie ma rozpoczętego przeglądu/.test(bl), '47. koniec bez startu: błąd');
