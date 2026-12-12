@@ -72,6 +72,13 @@ Claude dostaje wtedy jedno polecenie: kryteria wspólne raz, potem dla każdego 
 - Zaznaczenie pamięta przeglądarka, także po przełączeniu profilu u góry. Żeby wrócić do jednego profilu, odznacz pozostałe.
 - Profile o tym samym typie i miejscu dzielą wyszukiwania: miejscowości, źródła, grupy i biura się sumują, a filtr wieku ogłoszeń bierze najdłuższy okres. Profile różnego typu albo z różnych miast dostają osobne adresy startowe.
 - Facebook (nowe grupy i Marketplace) też idzie raz dla wszystkich profili.
+- Portal pomijają tylko wtedy, gdy pomijają go wszystkie zaznaczone profile.
+
+## Portale, które pomijasz
+
+Pole „Portale, które pomijasz” (sekcja „Źródła poza portalami”) ma na start Otodom, OLX i inne duże portale, bo szukacz powstał do szukania poza nimi. Portal z tej listy Claude pomija w wynikach Google. Portal, który z niej usuniesz, Claude przegląda przy szukaniu jego własną wyszukiwarką, z filtrami z profilu i od najnowszych ogłoszeń. Puste pole znaczy, że nie pomijasz żadnego portalu; do wersji 1.14 puste pole po odświeżeniu wracało do listy domyślnej. Przycisk „Przywróć domyślną listę” wstawia ją z powrotem. abyhom.pl jest pomijany zawsze, bo przekleja stare ogłoszenia z OLX.
+
+Zmiana w formularzu dotyczy profilu w formularzu. Jeśli wybierzesz z listy zapisany profil bez zapisania zmian, wróci jego zapisana wersja, razem z listą portali.
 - Przycisk „1. Kopiuj prompt” i zakładka „Prompt” nadal dotyczą jednego profilu, tego z formularza.
 
 ## Facebook w szukaniu z Claude

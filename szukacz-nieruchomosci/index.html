@@ -646,7 +646,7 @@ a.btn.primary{color:var(--accent-ink)}
     <div class="field"><span class="lbl">Grupy na Facebooku do pominięcia: słowo w nazwie grupy (wpisz i Enter)</span>
       <div class="chips excl" data-chips="grupyNie"><input type="text" placeholder="np. oddam, za darmo, praca"></div>
       <span class="help">Claude przy szukaniu nowych grup pomija grupy, których nazwa zawiera któreś z tych słów. Lista zapisuje się razem z profilem.</span></div>
-    <div class="field"><label for="pomijane">Portale, które pomijasz w wyszukiwaniach Google (jedna domena w linii)</label>
+    <div class="field"><label for="pomijane">Portale, które pomijasz (jedna domena w linii)</label>
       <textarea id="pomijane" name="pomijane" style="min-height:70px">otodom.pl
 olx.pl
 gratka.pl
@@ -658,7 +658,8 @@ gumtree.pl
 sprzedajemy.pl
 oferty.net
 adresowo.pl
-szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania, dlatego do każdego trafia maksymalnie 12 pierwszych domen. Do tego zawsze dochodzi abyhom.pl, który przekleja stare ogłoszenia z OLX.</span></div>
+szybko.pl</textarea><span class="help">Portale z tej listy Claude pomija w wynikach Google. Portal, który z niej usuniesz, Claude przegląda przy szukaniu jego własną wyszukiwarką, od najnowszych ogłoszeń. Puste pole znaczy, że nie pomijasz żadnego. Google ignoruje bardzo długie zapytania, dlatego do każdego trafia maksymalnie 12 pierwszych domen. abyhom.pl, który przekleja stare ogłoszenia z OLX, jest pomijany zawsze.</span>
+      <button type="button" class="btn sm ghost" id="pomijaneDomyslne" style="margin-top:6px">Przywróć domyślną listę</button></div>
   </div>
 </details>
 
@@ -763,13 +764,15 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
 (function(){
 const f=document.getElementById('f');
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const APP={nazwa:'Szukacz nieruchomości',ver:'1.14'};
+const APP={nazwa:'Szukacz nieruchomości',ver:'1.15'};
 $('#ver').textContent='v'+APP.ver;
 const LS_CUR='szukacz.current', LS_PROF='szukacz.profiles', LS_THEME='szukacz.theme';
 /* serwisy pomijane zawsze, niezależnie od profilu: abyhom.pl przekleja stare ogłoszenia z OLX i łapie kliknięcia (ta sama lista co ZABLOKOWANE w znalezione.js) */
 const ZAWSZE_POMIJANE=['abyhom.pl'];
 const pomijaneDomeny=s=>[...new Set([...ZAWSZE_POMIJANE,...(s.pomijane||DEFAULT_POMIJANE)])];
 const DEFAULT_POMIJANE=$('#pomijane').defaultValue.split('\n').map(x=>x.trim()).filter(Boolean);
+/* portale z domyślnej listy, których profil nie pomija (od 1.15): Claude ma je przejrzeć, a nie tylko przestać je wykluczać w Google */
+const portaleDoPrzejrzenia=pom=>DEFAULT_POMIJANE.filter(d=>!pom.includes(d));
 // słowa w nazwach grup FB, które Claude pomija przy szukaniu nowych grup (te same co domyślne w dawnej wtyczce)
 const GRUPY_NIE_DOMYSLNE=['oddam','oddaję','za darmo','gratis','praca','zatrudnię','ubrania','ciuchy','motoryzacja','zwierzęta','zgubione','znalezione'];
 const SEKCJE={podstawy:'podstawy',lokalizacja:'lokalizacja',cena:'cena',powierzchnia:'powierzchnia',budynek:'budynek i stan',udogodnienia:'udogodnienia',dzialka:'działka',okolica:'okolica',ogloszenie:'wymagania wobec ogłoszenia'};
@@ -810,10 +813,11 @@ function readState(){
     }else if(el.type==='radio'){if(el.checked&&el.value!=='')s[el.name]=el.value;}
     else if(el.type==='number'){if(el.value!=='')s[el.name]=Number(el.value);}
     else if(el.tagName==='TEXTAREA'&&(el.name==='grupyFb'||el.name==='biura'||el.name==='pomijane')){
-      const arr=el.value.split('\n').map(x=>x.trim()).filter(Boolean);if(arr.length)s[el.name]=arr;
+      // pusta lista portali do pominięcia też się zapisuje (od 1.15): bez niej po odświeżeniu wracała lista domyślna
+      const arr=el.value.split('\n').map(x=>x.trim()).filter(Boolean);if(arr.length||el.name==='pomijane')s[el.name]=arr;
     }else if(el.value!=='')s[el.name]=el.value;
   });
-  Object.keys(s).forEach(k=>{if(Array.isArray(s[k])&&!s[k].length)delete s[k];});
+  Object.keys(s).forEach(k=>{if(Array.isArray(s[k])&&!s[k].length&&k!=='pomijane')delete s[k];});
   if(s.pomijane&&s.pomijane.join('\n')===DEFAULT_POMIJANE.join('\n'))delete s.pomijane;
   Object.entries(chips).forEach(([k,v])=>{if(v.length||k==='grupyNie')s[k]=[...v];});
   s.promien=Number(s.promien||0);if(!s.promien)delete s.promien;
@@ -1018,7 +1022,9 @@ function zrodlaTekst(grupy){
   const L=[], pom=pomijaneDomeny(grupy[0]).filter(d=>grupy.every(s=>pomijaneDomeny(s).includes(d)));
   const suma=k=>[...new Set(grupy.flatMap(s=>s[k]||[]))];
   const miasta=[...new Set(grupy.map(s=>s.miasto).filter(Boolean))];
+  const doz=portaleDoPrzejrzenia(pom);
   L.push('\nGdzie szukać. NIE korzystaj z tych portali i pomiń wyniki, które z nich pochodzą: '+pom.join(', ')+'.');
+  if(doz.length)L.push('Portale do przejrzenia: '+doz.join(', ')+'. Otwórz wyszukiwarkę każdego z nich, ustaw filtry z kryteriów (typ, miejsce, cena, metraż), posortuj od najnowszych i otwieraj ogłoszenia.');
   const src=['strony biur nieruchomości z '+(miasta.length?miasta.join(', '):'tego terenu')+' i okolic (sekcje „oferty” na ich własnych stronach)','lokalne portale ogłoszeniowe i gazety z regionu','publiczne grupy i strony na Facebooku z ogłoszeniami nieruchomości z tego terenu','ogłoszenia bezpośrednio od właścicieli (strony typu „bez pośredników”)'];
   const Z={agencje:'przetargi Agencji Mienia Wojskowego (amw.com.pl) i KOWR (Biuletyn Informacji Publicznej KOWR)',spoldzielnie:'przetargi spółdzielni mieszkaniowych na lokale',komornik:'licytacje komornicze (elicytacje.komornik.pl i obwieszczenia)',gmina:'przetargi gmin i Skarbu Państwa (BIP)',deweloper:'strony deweloperów z tego terenu',syndyk:'sprzedaż z masy upadłości przez syndyków',tablice:'lokalne tablice i gazety ogłoszeniowe'};
   suma('zrodla').forEach(z=>{if(Z[z])src.push(Z[z]);});
@@ -1033,14 +1039,14 @@ function zrodlaTekst(grupy){
       .forEach(i=>{if(!widziane.has(i.u)&&!it.some(x=>x.u===i.u))it.push(i);});
     it.slice(0,14).forEach(i=>{widziane.add(i.u);starts.push(i);});});
   if(starts.length)L.push('\nZacznij od tych adresów, po kolei (to zapytania z gotowym wykluczeniem portali, nie zmieniaj ich):\n- '+starts.map(i=>i.t+': '+i.u).join('\n- '));
-  return {L,pom};
+  return {L,pom,doz};
 }
-const jakPracowac=pom=>'\nJak pracować:\n1. Otwórz każdy adres z listy wyżej. Z wyników Google wybieraj tylko strony biur, lokalne portale i strony prywatne. Jeśli wynik prowadzi do '+pom.slice(0,3).join(', ')+' lub innego wykluczonego portalu, pomiń go bez otwierania.\n2. Na stronie biura wejdź do sekcji oferty i przejrzyj ogłoszenia dla tego terenu. Otwieraj ogłoszenia, nie oceniaj po tytule.\n3. Z każdego pasującego ogłoszenia spisz dane z treści. Nie zgaduj tego, czego w ogłoszeniu nie ma, napisz „brak danych”.\n4. Nie kończ po pierwszej stronie wyników. Sprawdź wszystkie adresy z listy i dopiero wtedy odpowiedz.';
+const jakPracowac=(pom,doz=[])=>'\nJak pracować:\n1. Otwórz każdy adres z listy wyżej. Z wyników Google wybieraj tylko strony biur, lokalne portale'+(doz.length?', strony prywatne i ogłoszenia z '+doz.join(', '):' i strony prywatne')+'. Jeśli wynik prowadzi do '+pom.slice(0,3).join(', ')+' lub innego wykluczonego portalu, pomiń go bez otwierania.'+(doz.length?' Potem przejrzyj portale z linii „Portale do przejrzenia”.':'')+'\n2. Na stronie biura wejdź do sekcji oferty i przejrzyj ogłoszenia dla tego terenu. Otwieraj ogłoszenia, nie oceniaj po tytule.\n3. Z każdego pasującego ogłoszenia spisz dane z treści. Nie zgaduj tego, czego w ogłoszeniu nie ma, napisz „brak danych”.\n4. Nie kończ po pierwszej stronie wyników. Sprawdź wszystkie adresy z listy i dopiero wtedy odpowiedz.';
 const ileProfili=n=>n+' '+(n===1?'profil':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'profile':'profili');
 function buildPrompt(s){
   const c=czesciProfilu(s), z=zrodlaTekst([c.s]), flex=c.flex;
   const L=[...c.opis,...kryteriaTekst(c),...z.L];
-  L.push(jakPracowac(z.pom));
+  L.push(jakPracowac(z.pom,z.doz));
   L.push('\n(Prompt wygenerowany przez '+APP.nazwa+' v'+APP.ver+', '+new Date().toISOString().slice(0,10)+'.)');
   const prawie=flex.length?'3. Posortuj od najlepiej dopasowanych. Osobno podaj 3–5 ogłoszeń „prawie pasujących”: spełniają wszystkie kryteria twarde, a nie spełniają jednego lub dwóch kryteriów elastycznych. Przy każdym napisz, którego kryterium nie spełnia i o ile (np. cena o 6% wyższa). Kryteriów twardych nie naginaj.':'3. Posortuj od najlepiej dopasowanych. Osobno podaj 3–5 ogłoszeń „prawie pasujących”: spełniają wszystkie kryteria twarde, ale brakuje im jednego lub dwóch kryteriów mile widzianych albo ogłoszenie nie podaje danych, żeby to ustalić. Napisz, czego brakuje. Kryteriów twardych nie naginaj.';
   L.push('\nJak odpowiedzieć:\n1. Podaj ogłoszenia, które spełniają wszystkie kryteria twarde'+(flex.length?' i elastyczne':'')+' i mają działający link. Nie wymyślaj ofert i nie podawaj ogłoszeń, których nie otworzyłeś.\n2. Dla każdego: link, źródło, data ogłoszenia, cena, cena za m², metraż, pokoje, piętro, lokalizacja, co pasuje, czego brakuje lub nie da się ustalić, ocena 0–100.\n'+prawie+'\n4. Na końcu wymień źródła, które sprawdziłeś, i te, do których nie udało się wejść (np. prywatne grupy, strony wymagające logowania).');
@@ -1091,7 +1097,7 @@ function buildPromptMulti(lista){
     L.push('\nPROFIL '+(i+1)+': „'+p.n+'”',...(t.length?t:['Bez kryteriów innych niż wspólne.']));});
   const z=zrodlaTekst(scalDoSzukania(C.map(c=>c.s))), flex=C.some(c=>c.flex.length);
   L.push(...z.L);
-  L.push(jakPracowac(z.pom)+'\n5. Każde ogłoszenie sprawdź od razu według wszystkich profili. Nie wracaj do tego samego źródła osobno dla każdego profilu.');
+  L.push(jakPracowac(z.pom,z.doz)+'\n5. Każde ogłoszenie sprawdź od razu według wszystkich profili. Nie wracaj do tego samego źródła osobno dla każdego profilu.');
   L.push('\n(Prompt wygenerowany przez '+APP.nazwa+' v'+APP.ver+', '+new Date().toISOString().slice(0,10)+', '+ileProfili(lista.length)+'.)');
   L.push('\nJak odpowiedzieć:\n1. Podaj ogłoszenia, które spełniają kryteria wspólne i kryteria twarde'+(flex?' oraz elastyczne':'')+' co najmniej jednego profilu i mają działający link. Nie wymyślaj ofert i nie podawaj ogłoszeń, których nie otworzyłeś.\n2. Dla każdego: link, źródło, data ogłoszenia, cena, cena za m², metraż, pokoje, piętro, lokalizacja, numery profili, do których pasuje (np. „profile: 1, 2”), co pasuje, czego brakuje lub nie da się ustalić, ocena 0–100 według najlepiej pasującego profilu.\n3. Posortuj od najlepiej dopasowanych. Osobno podaj 3–5 ogłoszeń „prawie pasujących”: spełniają kryteria twarde jednego profilu, '+(flex?'a nie spełniają jednego lub dwóch jego kryteriów elastycznych':'ale brakuje im jednego lub dwóch jego kryteriów mile widzianych albo ogłoszenie nie podaje danych, żeby to ustalić')+'. Przy każdym napisz, do którego profilu prawie pasuje, którego kryterium nie spełnia i o ile (np. cena o 6% wyższa). Kryteriów twardych nie naginaj.\n4. Na końcu wymień źródła, które sprawdziłeś, i te, do których nie udało się wejść (np. prywatne grupy, strony wymagające logowania).');
   return L.join('\n');
@@ -1410,6 +1416,7 @@ $('#copyPrompt').onclick=async()=>{const txt=buildPrompt(readState());try{await 
 $('#dlProfile').onclick=()=>{const blob=new Blob([JSON.stringify(kopia(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='szukacz-kopia-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('Zapisano kopię: profil i zapisane profile.');};
 $('#loadFileBtn').onclick=()=>$('#loadFile').click();
 $('#loadFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{toast(wczytajKopie(JSON.parse(r.result)));bzPrzenies();}catch(err){toast('Nie udało się wczytać: '+err.message);}};r.readAsText(f);e.target.value='';};
+$('#pomijaneDomyslne').onclick=()=>{$('#pomijane').value=DEFAULT_POMIJANE.join('\n');update();toast('Przywrócono domyślną listę portali do pominięcia.');};
 $('#resetAll').onclick=()=>{if(confirm('Wyczyścić wszystkie pola?')){writeState({});toast('Wyczyszczone.');}};
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.tab').forEach(x=>x.classList.toggle('on',x.id==='tab-'+b.dataset.tab));});
 
