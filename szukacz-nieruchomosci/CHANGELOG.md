@@ -2,6 +2,13 @@
 
 Dwa numery wersji: aplikacja (`APP.ver` w `index.html`, widoczny w nagłówku) i wtyczka (`version` w `wtyczka/manifest.json`, widoczny w okienku i w skanerze). Podbijaj przy każdej zmianie funkcjonalnej.
 
+## Aplikacja 1.15 · 2026-12-12: portale usunięte z listy pomijanych zostają usunięte i Claude je przegląda
+- Puste pole „Portale, które pomijasz” zapisuje się jako pusta lista. Wcześniej strona traktowała je jak brak ustawienia: po odświeżeniu wracało 12 domyślnych portali, a polecenie dla Claude i prompt brały listę domyślną już przed odświeżeniem.
+- Portal z listy domyślnej, który usuniesz z pola (np. otodom.pl), trafia do polecenia jako „Portale do przejrzenia: …” z prośbą o przejrzenie wyszukiwarki portalu z filtrami z profilu, od najnowszych. W „Jak pracować” krok 1 dopuszcza ogłoszenia z tych portali w wynikach Google. Wcześniej Claude i tak brał z Google tylko strony biur, lokalne portale i strony prywatne, więc usunięcie portalu z listy niczego nie zmieniało. CLAUDE.md ma na to podagenta d.
+- Przycisk „Przywróć domyślną listę” pod polem. Opis pola mówi, co robi usunięcie portalu i puste pole.
+- Przy domyślnej liście prompt jest znak w znak taki sam jak w 1.14 (porównane w przeglądarce).
+- Sprawdzone w przeglądarce: puste pole po odświeżeniu zostaje puste, usunięcie samego otodom.pl (bez `-site:otodom.pl`, z linią „Portale do przejrzenia: otodom.pl”), przycisk przywracania, dwa profile (portal usunięty w jednym trafia do przejrzenia). Testy: `node szukacz-nieruchomosci/test/znalezione.js`, `node szukacz-nieruchomosci/test/ocena.js`. Niesprawdzone: jak Claude poradzi sobie z wyszukiwarką Otodom i OLX przy prawdziwym szukaniu.
+
 ## Aplikacja 1.14 · baza ogłoszeń 1.6 · 2026-12-12: Facebook w szukaniu z Claude, bez przycisku wtyczki, zmiany z przeglądów w historii ogłoszenia
 - Polecenie z przycisku „Szukaj nowych ogłoszeń z Claude” ma na końcu sekcję „FACEBOOK: NOWE GRUPY I MARKETPLACE”: zapytania do wyszukiwarki grup (te same co w skanerze wtyczki), słowa z listy „Grupy na Facebooku do pominięcia” i adresy Marketplace (wyszukiwanie dla typu i miasta oraz kategoria nieruchomości). Claude w Chrome przegląda grupy z profilu, szuka nowych, czyta te, które da się czytać bez dołączania, i przegląda Marketplace. Nowe grupy podaje na końcu do dopisania w profilu. Przy kilku profilach ta sekcja idzie raz, a słowa do pominięcia się sumują.
 - Sekcja trafia tylko do polecenia dla Claude Code. Prompt z przycisku „1. Kopiuj prompt” jest bez zmian i nadal nie przegląda Facebooka, bo ten wymaga logowania.
