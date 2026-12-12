@@ -29,7 +29,7 @@ const path = require('path');
 const baza = require('../baza-ogloszen/baza.js');
 const { parseKwota, parseLiczba, normUrl, idOgloszenia, zrodloZUrl, porownaj } = baza;
 
-const WERSJA = '1.4';
+const WERSJA = '1.5';
 const KATALOG = process.env.ZNALEZIONE_DANE || path.join(__dirname, 'dane');
 const PLIK = path.join(KATALOG, 'znalezione.json');
 const WIDOK = path.join(KATALOG, 'znalezione-widok.js');
