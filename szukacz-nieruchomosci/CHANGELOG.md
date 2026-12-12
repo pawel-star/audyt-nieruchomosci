@@ -2,6 +2,11 @@
 
 Dwa numery wersji: aplikacja (`APP.ver` w `index.html`, widoczny w nagłówku) i wtyczka (`version` w `wtyczka/manifest.json`, widoczny w okienku i w skanerze). Podbijaj przy każdej zmianie funkcjonalnej.
 
+## Aplikacja 1.13 · 2026-12-12: lista zmian z przeglądu zwinięta
+- W zakładce Oferty ramka „Ostatnie sprawdzenie” pokazuje tylko datę, liczbę zmian i przycisk „Pokaż zmiany”. Listę zmian i uwagi z przeglądu rozwijasz sam, a „Zwiń” chowa je z powrotem. Rozwinięta od razu lista zajmowała dużo miejsca nad kartami ogłoszeń.
+- Po odświeżeniu strony lista znowu jest zwinięta. Ramka „Zniknęły z Otodom, do decyzji” zostaje na wierzchu, bo czeka na Twoją decyzję.
+- Sprawdzone: składnia skryptu (`node --check`), próbna baza z przeglądem w przeglądarce (zwinięta, rozwinięta, znowu zwinięta).
+
 ## Aplikacja 1.12 · lista znalezionych 1.5 · 2026-12-11: szukanie kilkoma profilami naraz
 - Nad przyciskiem „Szukaj nowych ogłoszeń z Claude” stoi lista zapisanych profili. Profil z formularza jest zaznaczony zawsze, pozostałe dokładasz polem wyboru. Claude dostaje jedno polecenie: kryteria wspólne raz, potem dla każdego profilu tylko to, czym się różni (np. rynek, widełki ceny, rok budowy, stan, miejscowości), i jedną listę źródeł oraz adresów startowych. Każde źródło przechodzi raz i ocenia ogłoszenia według wszystkich profili. Ogłoszenie trafia do wyników, jeśli spełnia kryteria jednego albo drugiego profilu; kryteriów z różnych profili nie łączy.
 - Wyszukiwania łączę z profili o tym samym typie, transakcji i miejscu: miejscowości, rodzaje źródeł, grupy i biura sumuję, słowa wymagane i portale do pominięcia biorę te, które mają wszystkie profile, filtr wieku ogłoszeń najdłuższy (albo żaden, gdy któryś profil go nie ma). Profile różnego typu albo z różnych miast dostają osobne adresy startowe, do 14 na grupę.

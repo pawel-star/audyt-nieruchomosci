@@ -767,7 +767,7 @@ szybko.pl</textarea><span class="help">Google ignoruje bardzo długie zapytania,
 (function(){
 const f=document.getElementById('f');
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const APP={nazwa:'Szukacz nieruchomości',ver:'1.12'};
+const APP={nazwa:'Szukacz nieruchomości',ver:'1.13'};
 $('#ver').textContent='v'+APP.ver;
 const LS_CUR='szukacz.current', LS_PROF='szukacz.profiles', LS_THEME='szukacz.theme';
 /* serwisy pomijane zawsze, niezależnie od profilu: abyhom.pl przekleja stare ogłoszenia z OLX i łapie kliknięcia (ta sama lista co ZABLOKOWANE w znalezione.js) */
@@ -1210,6 +1210,8 @@ function bzRysuj(){
   $('#bzLista').innerHTML=w.length?w.map(bzKarta).join(''):'<div class="bz-pusto">'+(BZL.length?'Nic nie pasuje do filtra.':'Baza jest pusta. Kliknij „+ Dodaj ogłoszenie” albo wklej Claude link do ogłoszenia.')+'</div>';
 }
 // ostatni przegląd zmian w ogłoszeniach i przycisk, który otwiera rozmowę z poleceniem przeglądu
+// lista zmian jest zwinięta, dopóki jej nie rozwiniesz (od 1.13: rozwinięta od razu zajmowała dużo miejsca nad kartami)
+let BZ_PG_OTW=false;
 function bzPrzeglad(){
   const p=(BZ.przeglady||[]).slice(-1)[0];
   const dl=d=>new Date(d+'T12:00:00').toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'});
@@ -1217,8 +1219,10 @@ function bzPrzeglad(){
   let t;
   if(!p)t='<div class="pg"><b>Zmian w ogłoszeniach jeszcze nie sprawdzano.</b>'+btn+'</div>';
   else{const n=p.zmiany.length;
-    t='<div class="pg"><b>Ostatnie sprawdzenie: '+escH(dl(p.data))+' · '+(n?n+(n===1?' zmiana':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?' zmiany':' zmian'):'bez zmian')+'</b>'+btn+'</div>'+
-      (n?'<ul>'+p.zmiany.map(z=>'<li>'+escH(z)+'</li>').join('')+'</ul>':'')+(p.uwagi?'<div class="bz2">'+escH(p.uwagi)+'</div>':'');}
+    const lista=(n?'<ul>'+p.zmiany.map(z=>'<li>'+escH(z)+'</li>').join('')+'</ul>':'')+(p.uwagi?'<div class="bz2">'+escH(p.uwagi)+'</div>':'');
+    const pokaz=lista?'<button type="button" class="btn sm ghost" id="pgPokaz" aria-controls="pgLista" aria-expanded="'+BZ_PG_OTW+'">'+(BZ_PG_OTW?'Zwiń':n?'Pokaż zmiany':'Pokaż uwagi')+'</button>':'';
+    t='<div class="pg"><b>Ostatnie sprawdzenie: '+escH(dl(p.data))+' · '+(n?n+(n===1?' zmiana':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?' zmiany':' zmian'):'bez zmian')+'</b>'+pokaz+btn+'</div>'+
+      (lista?'<div id="pgLista"'+(BZ_PG_OTW?'':' hidden')+'>'+lista+'</div>':'');}
   if(BZ.przegladTrwa)t+='<div class="bz2">Przegląd z '+escH(dl(BZ.przegladTrwa.data))+' nie został zakończony.</div>';
   // ogłoszenia, które zniknęły w przeglądzie i czekają na decyzję: Nieaktualne albo „nadal jest”
   const zn=BZL.filter(o=>bzAktywne(o)&&bzZniklo(o).length);
@@ -1230,6 +1234,7 @@ function bzPrzeglad(){
         '<a class="btn sm primary" href="'+escH(doClaude(bzKto(o)+'zmień status na Nieaktualne.'))+'">Nieaktualne</a>'+
         '<a class="btn sm ghost" href="'+escH(doClaude(bzKto(o)+'ogłoszenie nadal jest, zamknij notatkę o zniknięciu (nr '+n.nr+').'))+'">Nadal jest</a></li>';}).join('')+'</ul></div>';
   $('#bzPrzeglad').innerHTML=t;
+  const pk=$('#pgPokaz');if(pk)pk.onclick=()=>{BZ_PG_OTW=!BZ_PG_OTW;bzPrzeglad();};
 }
 
 /* oferty z dawnej zakładki „Oferty” (pamięć przeglądarki) i oferty z wtyczki → plik → import w bazie przez Claude */
