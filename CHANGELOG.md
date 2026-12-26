@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 4.8 (26.12.2026)
+- **Ponowny research nie gubi ustaleń.** Nowe wyniki zastępowały całe notatki. Teraz akapity zaczynające się od daty `[dd.mm.rrrr]` i notatki wpisane ręcznie zostają pod nową treścią (`zachowajStarsze()`). Wynik bez rozstrzygnięcia nie kasuje odpowiedzi ręcznej ani tej z dopisku. Inna odpowiedź nadal wchodzi i jest na karcie z przyciskiem „Przywróć”.
+- Przed wczytaniem wyników strona zapisuje kopię audytu w `audyt_kopia_wyniki` (bez modeli terenu).
+
 ## 4.7 (26.12.2026)
 - **Dopiski z dysku.** Strona czyta `dane/dopiski.js` i dopisuje ustalenia do audytu tej samej nieruchomości (`przyjmijDopiski()`). Niczego nie zastępuje: notatka dostaje akapit z datą, a odpowiedź wchodzi tylko tam, gdzie jej nie było. Przed zmianą zapisuje kopię w `audyt_kopia_dopisek` (bez modeli terenu). Karta na Starcie wymienia punkty i ma przycisk „Cofnij dopisek”, który zostawia późniejsze zmiany.
 - Nowe pytanie `b_kominek` (Budynek): czy w kominku albo piecu wolno palić według uchwały antysmogowej, kody `nd`, `tak`, `nie`. Bez kwoty, bo nie mam zweryfikowanych cen.

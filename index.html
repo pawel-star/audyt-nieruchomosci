@@ -492,7 +492,7 @@ function note(k,v){ S.n[k]=v; if(v&&v.trim())mark(k,'reczne'); save(); paintBar(
 /* ============================================================
    TOŻSAMOŚĆ APLIKACJI
    ============================================================ */
-const APP={name:'Audyt Nieruchomości', ver:'4.7', data:'grudzień 2026',
+const APP={name:'Audyt Nieruchomości', ver:'4.8', data:'grudzień 2026',
   prawo:'stan prawny: sierpień 2026'};
 
 /* ============================================================
@@ -736,8 +736,12 @@ function przyjmijWyniki(wymus){
   const w=noweWyniki(); if(!w)return false;
   if(!wymus&&!wynikiPasuja(w))return false;
   const przed={a:Object.assign({},S.a),n:Object.assign({},S.n),s:Object.assign({},S.s)};
+  /* pełna kopia sprzed wczytania, bez modeli terenu; brak miejsca nie blokuje wyników */
+  if(Object.keys(przed.a).length||Object.keys(przed.n).length)try{const k=Object.assign({},S);delete k.nmpt;delete k.nmt;
+    localStorage.setItem('audyt_kopia_wyniki',JSON.stringify({ts:new Date().toISOString(),stan:k}));}catch(e){}
   const {A,og}=wczytajOdpowiedz(w.tekst);
   const uw=importUwagi(A,true);
+  zachowajStarsze(przed);
   S.wyn={ts:w.ts,n:A.n,notes:A.notes,zakres:w.zakres||'',podsumowanie:w.podsumowanie||'',
     zmiany:zmianyWynikow(przed,(S.wyn&&S.wyn.zmiany)||[])};
   /* od 4.2 research przynosi tabelę transakcji z rejestru cen (z linkami i dawnymi ogłoszeniami);
@@ -749,6 +753,23 @@ function przyjmijWyniki(wymus){
     ${w.podsumowanie?'<br>'+esc(w.podsumowanie):''}</div>`;
   dociagnijDzialke();
   return true;
+}
+/* ---------- PONOWNY RESEARCH NIE GUBI USTALEŃ (od 4.8) ----------
+   Nowa notatka zastępowała starą w całości, razem z ustaleniami po rozmowach i wizytach. Teraz akapity
+   z datą na początku ([dd.mm.rrrr]) i całe notatki wpisane ręcznie zostają pod nową treścią.
+   Odpowiedzi ręcznej ani z dopisku nie kasuje wynik bez rozstrzygnięcia. */
+function zachowajStarsze(przed){
+  Object.keys(przed.n).forEach(id=>{
+    const st=String(przed.n[id]||'').trim(), nw=String(S.n[id]||''); if(!st||nw.indexOf(st)>=0)return;
+    const zDopisku=Object.values(S.dopiski||{}).some(d=>d.w.some(z=>z.id===id&&z.s&&z.s.src==='reczne'));
+    const reczna=zDopisku||(przed.s[id]&&przed.s[id].src==='reczne'), i=st.search(/(^|\n)\[\d{2}\.\d{2}\.\d{4}\]/);
+    const zost=reczna?[st]:i<0?[]:st.slice(i).trim().split(/\n\n(?=\[\d{2}\.\d{2}\.\d{4}\])/);
+    zost.filter(x=>S.n[id]==null||S.n[id].indexOf(x)<0).forEach(x=>{S.n[id]=(S.n[id]?S.n[id]+'\n\n':'')+x;});
+  });
+  Object.keys(przed.a).forEach(id=>{
+    const a=przed.a[id], z=przed.s[id]&&przed.s[id].src;
+    if((z==='reczne'||z==='dopisek')&&a!=null&&a!==''&&a!=='?'&&(S.a[id]==null||S.a[id]===''||S.a[id]==='?')){S.a[id]=a;S.s[id]=przed.s[id];}
+  });
 }
 /* ---------- CO WYNIKI ZMIENIŁY ----------
    Wczytanie idzie samo, więc zmiana wcześniejszej odpowiedzi nie może przejść po cichu.

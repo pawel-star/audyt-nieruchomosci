@@ -18,4 +18,12 @@ t=nowy('Dom A');t.run("przyjmijDopiski();S.n.b_dach+=' i później';cofnijDopise
 ok('inna nieruchomość bez zmian',!nowy('Dom B').run('przyjmijDopiski()'));
 t=nowy('Dom A');t.ctx.localStorage.setItem=()=>{throw new Error('pełna pamięć');};
 ok('brak miejsca na kopię: nic się nie zmienia',!t.run('przyjmijDopiski()')&&t.run('JSON.stringify([S.a,S.n,S.s])')===przed);
+// od 4.8: ponowny research zostawia dopiski, ustalenia z datą i ręczne notatki
+t=nowy('Dom A');t.run("S.n.b_okna='stary research\\n\\n[15.12.2026] ustalenie';S.a.b_okna='dobry';S.s.b_okna={ts:'2026-12-01',src:'import'};przyjmijDopiski()");
+t.ctx.window.AUDYT_WYNIKI={ts:'2026-12-27T10:00:00Z',klucz:{adres:'Dom A'},tekst:'`kw_hipoteka`\n- [x] ? — Nie sprawdzone\n> Notatka: nowe o hipotece\n\n`b_dach`\n> Notatka: nowe o dachu\n\n`b_okna`\n> Notatka: nowe o oknach\n'};
+ok('ponowny research wchodzi',t.run('przyjmijWyniki(false)')&&/nowe o dachu/.test(t.run('S.n.b_dach')));
+ok('ręczna notatka i dopisek zostają',/moja notatka/.test(t.run('S.n.b_dach'))&&/Dopisek/.test(t.run('S.n.b_dach'))&&/Brak hipotek/.test(t.run('S.n.kw_hipoteka')));
+ok('odpowiedź z dopisku nie znika',t.run('S.a.kw_hipoteka')==='nie');
+ok('zostaje tylko część z datą',/nowe o oknach\n\n\[15\.12\.2026\] ustalenie$/.test(t.run('S.n.b_okna'))&&!/stary research/.test(t.run('S.n.b_okna')));
+ok('jest kopia sprzed wyników',!!t.store.audyt_kopia_wyniki);
 console.log(err?err+' błędów':'dopiski.js: OK');process.exit(err?1:0);
