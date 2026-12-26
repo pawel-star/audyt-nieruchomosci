@@ -1,5 +1,14 @@
 # Historia zmian
 
+## 4.5 (26.12.2026)
+- **Model pokrycia terenu (`result.asc`) pobiera się i wczytuje sam.** Dotąd trzeba było pobrać plik z GUGiK i wskazać go przyciskiem przy każdym domu. Teraz `research.js start` (a gdy numer działki ustalił dopiero research, `zapisz`) pobiera NMPT i NMT, w razie samych zer bierze starszą wersję modelu i zapisuje `dane/modele/<działka>.js`. Strona wczytuje go tylko do działki o tym samym numerze. Bez researchu: przycisk „Pobierz model przez Claude Code” na karcie słońca albo `node research.js model <id działki>`. Ręczne wczytanie zostaje jako droga zapasowa.
+- **Wyniki researchu wchodzą do otwartej strony bez odświeżania.** Strona zagląda do pliku wyników co 20 sekund i po powrocie do karty, z przerwą na czas pisania.
+- **Wynik nie ginie, gdy przed otwarciem audytu pójdzie research innej nieruchomości.** Plik wyników trzyma także 12 poprzednich przebiegów, każdy z kluczem nieruchomości.
+- **Zmienione odpowiedzi są widoczne.** Gdy wynik zmieni wcześniejszą odpowiedź albo ręczną notatkę, karta wyników pokazuje, co było i co jest, z przyciskiem „Przywróć”.
+- **Powódź bez przeglądarki.** Hydroportal ma usługę HTTP, więc pakiet z powodzią nie zajmuje już przeglądarki z jej powodu.
+- Kody i id pytań bez zmian. Adres strony i zapis w przeglądarce (`audyt_v1`) bez zmian.
+- Sprawdzone: patrz `test/pliki.js` (pobieranie na podstawionych odpowiedziach GUGiK, dopasowanie do działki, starsza wersja modelu, poprzednie wyniki, przywracanie), dotychczasowe testy i wczytywanie w Chromium ze strony otwartej z dysku. Prawdziwego pobrania z GUGiK nie sprawdziłem, bo środowisko, w którym powstała zmiana, nie ma do niego dostępu.
+
 ## 4.4 (26.12.2026)
 - **Pięć nowych pytań i kalkulator kosztów zakupu: to, co raport RentRay miał, a audyt nie.** Wszystkie pytania są dla domu i mieszkania, żadne nie wchodzi do screeningu (liczba zadań screeningu bez zmian).
   - `s_halas_mapa` (Środowisko): poziom hałasu ze strategicznych map akustycznych, kody `brak`, `umiark` (55–59 dB LDWN), `podwyz` (60–64), `wysoki` (65 i więcej). Uzupełnia `n_halas`, które zostaje pytaniem o wizytę o różnych porach.

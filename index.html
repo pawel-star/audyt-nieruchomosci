@@ -488,7 +488,7 @@ function note(k,v){ S.n[k]=v; if(v&&v.trim())mark(k,'reczne'); save(); paintBar(
 /* ============================================================
    TOŻSAMOŚĆ APLIKACJI
    ============================================================ */
-const APP={name:'Audyt Nieruchomości', ver:'4.4', data:'grudzień 2026',
+const APP={name:'Audyt Nieruchomości', ver:'4.5', data:'grudzień 2026',
   prawo:'stan prawny: sierpień 2026'};
 
 /* ============================================================
@@ -688,7 +688,7 @@ function zlecenie(zakres){
   return {app:APP.ver, ts:new Date().toISOString(), typ:typNier(), tryb:S.tryb||'pelny', zakres,
     adres:m.adres||'', ogloszenie:m.otodom||'',
     dzialka:{id:p.id||m.dzialka||'', lat:p.lat!=null?p.lat:null, lon:p.lon!=null?p.lon:null,
-      gmina:p.commune||'', powiat:p.county||'', obreb:p.region||'', pow:p.area||null},
+      gmina:p.commune||'', powiat:p.county||'', obreb:p.region||'', pow:p.area||null, wkt:p.wkt||''},
     oferta:{cena:m.cena||'', pow:m.powDom||'', powDzialka:m.powDzialka||'', rok:m.rok||'', rynekM2:m.rynekM2||''},
     fakty:knownFacts({}), pytania:cs.map(c=>c.id), odpowiedzi:odp};
 }
@@ -713,10 +713,14 @@ function codeUwaga(){
    (S.wyn.ts pamięta, który już wszedł) i tylko wtedy, gdy pasuje do tego audytu. */
 let WYNMSG='';
 const dataPl=ts=>ts?new Date(ts).toLocaleDateString('pl-PL')+' '+new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
+/* Od 4.5 plik trzyma też wyniki kilkunastu poprzednich przebiegów (AUDYT_WYNIKI_INNE), więc wynik
+   nie ginie, gdy przed otwarciem audytu pójdzie research innej nieruchomości. Biorę najstarszy
+   niewczytany pasujący, a gdy żaden nie pasuje, ostatni (karta powie, czego dotyczy). */
 function noweWyniki(){
-  const w=(typeof window!=='undefined')&&window.AUDYT_WYNIKI; if(!w||!w.tekst||!w.ts)return null;
-  if(S.wyn&&S.wyn.ts===w.ts)return null;
-  return w;
+  if(typeof window==='undefined')return null;
+  const byl=(S.wyn&&S.wyn.ts)||'', dobry=w=>w&&w.tekst&&w.ts&&w.ts>byl;
+  const pas=[].concat(window.AUDYT_WYNIKI_INNE||[],window.AUDYT_WYNIKI||[]).filter(w=>dobry(w)&&wynikiPasuja(w)).sort((a,b)=>a.ts<b.ts?-1:1);
+  return pas[0]||(dobry(window.AUDYT_WYNIKI)?window.AUDYT_WYNIKI:null);
 }
 function wynikiPasuja(w){
   const p=S.parcel||{}, m=S.meta||{}, k=w.klucz||{};
@@ -727,9 +731,11 @@ function wynikiPasuja(w){
 function przyjmijWyniki(wymus){
   const w=noweWyniki(); if(!w)return false;
   if(!wymus&&!wynikiPasuja(w))return false;
+  const przed={a:Object.assign({},S.a),n:Object.assign({},S.n),s:Object.assign({},S.s)};
   const {A,og}=wczytajOdpowiedz(w.tekst);
   const uw=importUwagi(A,true);
-  S.wyn={ts:w.ts,n:A.n,notes:A.notes,zakres:w.zakres||'',podsumowanie:w.podsumowanie||''};
+  S.wyn={ts:w.ts,n:A.n,notes:A.notes,zakres:w.zakres||'',podsumowanie:w.podsumowanie||'',
+    zmiany:zmianyWynikow(przed,(S.wyn&&S.wyn.zmiany)||[])};
   /* od 4.2 research przynosi tabelę transakcji z rejestru cen (z linkami i dawnymi ogłoszeniami);
      nowsza zastępuje starszą, bo dotyczy tej samej nieruchomości */
   if(w.rcn&&typeof w.rcn==='object'&&Array.isArray(w.rcn.transakcje))S.rcn=w.rcn;
@@ -740,7 +746,88 @@ function przyjmijWyniki(wymus){
   dociagnijDzialke();
   return true;
 }
-function wynikiCard(){
+/* ---------- CO WYNIKI ZMIENIŁY ----------
+   Wczytanie idzie samo, więc zmiana wcześniejszej odpowiedzi nie może przejść po cichu.
+   Zapisuję poprzednią wersję odpowiedzi, a przy punktach wypełnianych ręcznie także notatki. */
+function zmianyWynikow(przed,stare){
+  const out=stare.slice();
+  allChecksRaw().forEach(c=>{
+    const id=c.id, a=przed.a[id], n=String(przed.n[id]||'').trim();
+    const zmA=a!=null&&a!==''&&a!=='?'&&S.a[id]!==a;
+    const zmN=n&&przed.s[id]&&przed.s[id].src==='reczne'&&String(S.n[id]||'').indexOf(n)<0;
+    if((zmA||zmN)&&!out.some(x=>x.id===id))out.push({id,a:a==null?'':a,n:przed.n[id]||'',s:przed.s[id]||null});
+  });
+  return out;
+}
+function przywrocOdp(id){
+  const l=(S.wyn&&S.wyn.zmiany)||[], x=l.find(z=>z.id===id); if(!x)return;
+  if(x.a==='')delete S.a[id]; else S.a[id]=x.a;
+  if(x.n)S.n[id]=x.n; else delete S.n[id];
+  if(x.s)S.s[id]=x.s; else delete S.s[id];
+  S.wyn.zmiany=l.filter(z=>z.id!==id); save(); render();
+}
+function zmianyCard(){
+  const l=(S.wyn&&S.wyn.zmiany)||[]; if(!l.length)return '';
+  return `<div class="msg info" style="margin:0 0 9px"><b>Wyniki zmieniły Twoje wcześniejsze odpowiedzi (${l.length}).</b>${l.map(x=>{
+    const c=allChecksRaw().find(q=>q.id===x.id); if(!c)return '';
+    const op=v=>v==null||v===''?'brak odpowiedzi':(c.opts&&(c.opts.find(o=>o[0]===v)||[])[1])||v;
+    return `<div style="margin-top:8px">${esc(c.q)}<br>Było: ${esc(op(x.a))}. Jest: ${esc(op(S.a[x.id]))}.${x.n&&x.n!==S.n[x.id]?`<br><small>Poprzednia notatka: ${esc(x.n)}</small>`:''}
+      <button class="btn sm sec" style="margin-left:6px" onclick="przywrocOdp('${x.id}')">Przywróć</button></div>`;}).join('')}
+    <button class="btn sm sec" style="margin-top:9px" onclick="S.wyn.zmiany=[];save();render()">Zostaw nowe</button></div>`;
+}
+/* ---------- PLIKI Z DYSKU WCZYTUJĄ SIĘ SAME (od 4.5) ----------
+   Otwarta strona co 20 sekund i po powrocie do karty zagląda do dane/wyniki-widok.js, a gdy działka
+   nie ma modelu pokrycia terenu, także do dane/modele/<działka>.js (zapisuje je research.js).
+   Nie trzeba odświeżać strony ani wskazywać plików. W trakcie pisania czekam, żeby nie zabrać kursora. */
+const slugDzialki=id=>String(id||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const pliki=()=>zDysku()||(typeof window!=='undefined'&&!!window.AUDYT_FOLDER);
+let MODEL_PROBA={id:'',ts:0};
+function wczytajSkrypt(src,po){
+  const s=document.createElement('script'); s.src=src+'?'+Date.now();
+  s.onload=()=>{s.remove();po(true);}; s.onerror=()=>{s.remove();po(false);};
+  (document.head||document.body).appendChild(s);
+}
+function piszeTeraz(){
+  const e=document.activeElement;
+  return !!(e&&/^(TEXTAREA|INPUT|SELECT)$/.test(e.tagName||'')&&document.hasFocus&&document.hasFocus());
+}
+function sprawdzPliki(){
+  if(!pliki()||document.hidden||piszeTeraz())return;
+  wczytajSkrypt('dane/wyniki-widok.js',ok=>{
+    let zm=false;
+    if(ok&&!piszeTeraz()){let i=0; while(i++<15&&przyjmijWyniki(false))zm=true;}
+    if(zm)render();
+    sprawdzModel(zm);
+  });
+}
+function sprawdzModel(odRazu){
+  const p=S.parcel; if(!pliki()||!p||!p.id||typNier()!=='dom'||S.modelBez===p.id||modelGotowy())return;
+  if(!odRazu&&MODEL_PROBA.id===p.id&&Date.now()-MODEL_PROBA.ts<60000)return;
+  MODEL_PROBA={id:p.id,ts:Date.now()};
+  wczytajSkrypt('dane/modele/'+slugDzialki(p.id)+'.js',ok=>{ if(ok&&!piszeTeraz()&&przyjmijModelZPliku(window.AUDYT_MODEL))render(); else if(ok)MODEL_PROBA.ts=0; });
+}
+function przyjmijModelZPliku(m){
+  const p=S.parcel; if(!m||!m.nmpt||!p||p.id!==m.id||modelGotowy())return false;
+  const st={nmpt:S.nmpt,nmt:S.nmt,parcel:Object.assign({},p)};
+  /* działka z samym numerem (np. z ogłoszenia) dostaje przy okazji położenie i granice z ULDK */
+  if(p.lat==null&&m.lat!=null){p.lat=m.lat;p.lon=m.lon;}
+  if(!p.wkt&&m.wkt&&dist(p.lat,p.lon,m.lat,m.lon)<500){p.wkt=m.wkt;p.area=p.area||wktArea(m.wkt);}
+  S.nmpt=m.nmpt; if(m.nmt)S.nmt=m.nmt; else delete S.nmt;
+  NMPT_MEM=null;
+  if(!modelGotowy()){S.nmpt=st.nmpt;S.nmt=st.nmt;S.parcel=st.parcel;NMPT_MEM=null;return false;}
+  if(S.sun)S.sun.punkt=null;
+  SUNMSG=`<div class="msg ok">Model terenu wczytał się sam z dysku. Cienie liczą się teraz z budynków i drzew w okolicy.${m.uklad==='kron'
+    ?' To starsza wersja modelu, bo nowsza nie ma tu danych, więc może nie mieć budynków i drzew z ostatnich lat.':''}</div>`;
+  save(); return true;
+}
+function zlecModel(){
+  const p=S.parcel||{}, f=folderAudytu(); if(!p.id)return;
+  delete S.modelBez; save();
+  const q='Audyt nieruchomości: pobierz model terenu. Uruchom w folderze projektu: node research.js model "'+p.id+'" i powiedz jednym zdaniem, czy się udało. Strona wczyta plik sama.';
+  location.href='claude://code/new?'+(f?'folder='+encodeURIComponent(f)+'&':'')+'q='+encodeURIComponent(q);
+}
+function wynikiCard(){return wynikiCardTresc()+zmianyCard();}
+function wynikiCardTresc(){
   const w=noweWyniki(), ost=S.wyn;
   if(WYNMSG)return WYNMSG;
   if(w&&!wynikiPasuja(w))return `<div class="msg info" style="margin:0 0 9px">Na dysku jest plik z wynikami Claude Code dla innej nieruchomości${w.klucz&&w.klucz.adres?' („'+esc(w.klucz.adres)+'”)':''}, z ${esc(dataPl(w.ts))}. Do tego audytu nie pasuje, więc go nie wczytałem.
@@ -1534,7 +1621,7 @@ function loadFile(e){
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(r.result);
-    Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,d);S.plik=f.name;migruj();save();TAB='start';RAP_WIDOK='';SCRMSG='';render();
+    Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,d);S.plik=f.name;migruj();save();TAB='start';RAP_WIDOK='';SCRMSG='';WYNMSG='';SUNMSG='';render();sprawdzPliki();
   }catch(x){alert('Nie udało się wczytać pliku.');}};
   r.readAsText(f);
 }
@@ -3990,7 +4077,7 @@ function startJak(){
       Zestawienie obu zakresów znajdziesz w Raporcie.
       <br><br><b>Research w Claude Code:</b> przycisk „Zleć” otwiera nową rozmowę w zakładce Code ze zleceniem w środku. Rozmowa
       uruchamia podagentów, którzy czytają ogłoszenie i rejestry (ULDK, ewidencja, plany, GDOŚ, osuwiska, a przez przeglądarkę
-      powódź i ceny), i zapisuje wyniki w pliku dane/wyniki-widok.js obok tej strony. Po odświeżeniu strona wczytuje je sama.
+      powódź i ceny), i zapisuje wyniki w pliku dane/wyniki-widok.js obok tej strony. Otwarta strona wczytuje je sama w ciągu pół minuty, bez odświeżania.
       Działa z pliku otwartego z dysku, bo tylko wtedy strona wie, gdzie leży projekt.
       <br><br><b>Kolejność, którą polecam:</b> najpierw Księga i Plan zdalnie, bo tam siedzą wady, przez które nie warto nawet jechać.
       <br><br>Dane zapisują się w przeglądarce automatycznie. Przyciskiem „Zapisz” wyeksportujesz plik, żeby przenieść audyt
@@ -4964,6 +5051,7 @@ function przyjmijModel(wyn){
     Tak odpowiada serwer GUGiK tam, gdzie nowsza wersja modelu (układ EVRF2007) nie obejmuje terenu. Nie wczytałem go,
     bo dałby działkę bez żadnego cienia. Pobierz ten sam wycinek w starszej wersji (układ Kronsztadt 86) i wczytaj go zamiast tamtego.
     Pamiętaj, że starsza wersja może nie mieć budynków i drzew z ostatnich lat.${linkiZapasowe()}</div>`;render();return;}
+  delete S.modelBez;
   const ts=new Date().toISOString();
   const pak=g=>({nc:g.nc,nr:g.nr,cs:g.cs,x0:g.x0,y0:g.y0,h:doB64(g.v),ts});
   let jest={nmpt:0,nmt:0};
@@ -4978,7 +5066,7 @@ function przyjmijModel(wyn){
     :`<div class="msg info">Wczytano model terenu (NMT). Do cieni potrzebny jest jeszcze model pokrycia terenu (NMPT), z oczkiem 0,5 m.</div>`;
   render();
 }
-function usunModel(){delete S.nmpt;delete S.nmt;NMPT_MEM=null;SUNMSG='';if(S.sun)S.sun.punkt=null;save();render();}
+function usunModel(){S.modelBez=(S.parcel&&S.parcel.id)||'';delete S.nmpt;delete S.nmt;NMPT_MEM=null;SUNMSG='';if(S.sun)S.sun.punkt=null;save();render();}
 
 /* ---------- cień, horyzont, godziny słońca ---------- */
 /* 1 = cień, 0 = słońce; liczę dla wskazanych komórek albo dla całej siatki */
@@ -5287,7 +5375,10 @@ function modelBlok(){
     <div class="mhd">Włącz cienie od sąsiednich budynków i drzew</div>
     <p>Dokładniejsza wersja tej karty: mapa cieni z suwakiem godziny, godziny słońca na działce i diagram horyzontu
       dla wybranego miejsca, np. tarasu. Liczę je z modelu pokrycia terenu GUGiK (NMPT), czyli wysokości dachów i koron drzew
-      co 0,5 m, także na działkach obok. Strona nie może pobrać tych danych sama, więc wystarczą dwa kliknięcia:</p>
+      co 0,5 m, także na działkach obok.</p>
+    ${pliki()&&S.parcel&&S.parcel.id?`<p><b>Model pobiera się sam razem z researchem w Claude Code i sam się tu wczytuje.</b> Jeśli chcesz go bez researchu:</p>
+    <div class="row"><button class="btn" onclick="zlecModel()">Pobierz model przez Claude Code</button></div>
+    <p style="margin-top:12px">Droga zapasowa, gdyby to nie zadziałało:</p>`:'<p>Potrzebny jest numer działki albo dwa kliknięcia:</p>'}
     <div class="mkroki">
       <div class="mkrok"><span class="nr">1</span><div><b>Pobierz wycinek ${o.bok} × ${o.bok} m wokół działki.</b>
         Serwer odpowiada po kilku sekundach, a przeglądarka zapisuje plik <span class="mono">result.asc</span>.
@@ -6460,7 +6551,11 @@ function copyLetter(){
 }
 
 /* ---------- START ---------- */
-load();render();
+load();{let i=0; while(i++<15&&przyjmijWyniki(false));}render();
+if(pliki()&&typeof window!=='undefined'&&window.addEventListener){
+  window.addEventListener('focus',sprawdzPliki);
+  setInterval(sprawdzPliki,20000); setTimeout(sprawdzPliki,1500);
+}
 </script>
 </body>
 </html>
