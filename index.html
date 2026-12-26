@@ -316,9 +316,44 @@ input.negkw{flex:none;width:112px;text-align:right;font-weight:650;font-size:14p
 .report .ry{color:#b45309;font-weight:700}
 .report .rg{color:#15803d;font-weight:700}
 .report blockquote{background:#f7f7f7;border-left:3px solid #999;margin:10px 0;padding:11px 14px;font-size:13px}
+/* powłoka raportu (od 4.3): spis sekcji, nagłówek oferty, kafle, sekcje numerowane */
+.rnav{background:#fff;color:#111;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.35}
+.rnav a{display:flex;gap:8px;padding:5px 8px;border-radius:7px;color:#222;text-decoration:none;align-items:baseline}
+.rnav a:hover{background:#eef6f1}
+.rng,.rgr{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:#667;font-weight:700}
+.rng{margin:10px 8px 3px}.rgr{margin:22px 0 6px}
+.rnn{font-size:11px;color:#789;font-variant-numeric:tabular-nums;min-width:18px;font-weight:400}
+.rz{font-style:normal;font-size:10.5px;font-weight:700;display:block}
+.rz.zr{color:#b91c1c}.rz.zy{color:#b45309}.rz.zg{color:#15803d}.rz.zn{color:#667}
+.rhero{background:linear-gradient(135deg,#143d2e,#1f5c45 60%,#2c7a5b);color:#fff;border-radius:12px;padding:22px 24px;margin-bottom:14px}
+.report .rhero h1{color:#fff;font-size:24px;margin:10px 0 6px;line-height:1.25}
+.rtag{background:#2f8f68;border-radius:20px;padding:2px 10px;font-size:11.5px;font-weight:700}
+.rpar{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0;font-size:13px}.rpar b{margin-left:5px}
+.report .rhero .sub{color:#cfe5da}
+.rkaf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin:12px 0}
+.rk{border:1px solid #e3e6e4;border-radius:10px;padding:10px 12px}
+.rk .l{font-size:10.5px;color:#667;text-transform:uppercase;letter-spacing:.4px}
+.rk .v{font-size:19px;font-weight:700;line-height:1.3}
+.rk .s{font-size:11.5px;color:#667;line-height:1.35}
+.rs{border:1px solid #e3e6e4;border-radius:12px;padding:4px 16px 12px;margin:10px 0;scroll-margin-top:70px}
+.report .rs>h2{border:0;font-size:15.5px;margin:10px 0 4px;padding:0;cursor:pointer;display:flex;gap:10px;align-items:baseline}
+.rs>h2 .rz{margin-left:auto;display:inline;white-space:nowrap}
+.rs.zw .rsb{display:none}.rs.zw>h2:after{content:'rozwiń';font-size:11px;font-weight:400;color:#667}
+.report .rsb h2,.report .rsb h3{font-size:13px;margin:14px 0 4px;border:0;padding:0;color:#111}
+.rust small{color:#666;font-size:11px}.rust td>div{margin-top:3px}
+.rstat{font-size:12.5px;color:#555;margin:0}
+.rkw{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.rkw span{border:1px solid #e3e6e4;border-radius:8px;padding:5px 9px;font-size:12.5px}
+.rkw .zr{border-color:#f0c2c2;background:#fdf2f2}.rkw .zy{border-color:#f0dcb8;background:#fdf8ee}
+.rkw i{font-style:normal;color:#667;font-size:11px;margin-left:6px}
+@media (max-width:1099px){.rnav{display:flex;flex-wrap:wrap;gap:2px 4px}.rng,.rnav .rz{display:none}.rnav a{padding:3px 7px}}
+@media (min-width:1100px){.rap{display:grid;grid-template-columns:215px minmax(0,1fr);gap:16px;align-items:start;width:1070px;margin-left:calc((100% - 1070px)/2)}
+  .rnav{position:sticky;top:70px;max-height:calc(100vh - 150px);overflow:auto;margin:0}}
 @media print{body{background:#fff}.wrap{padding:0;max-width:none}
   header,nav.tabs,.bar,.noprint{display:none !important}
-  .report{padding:0;border-radius:0}}
+  .report{padding:0;border-radius:0}
+  .rap{display:block;width:auto;margin:0}.rs.zw .rsb{display:block}.rs{border:0;padding:0}
+  .rhero{background:none;color:#111;padding:0}.report .rhero h1{color:#111}.report .rhero .sub{color:#666}.rtag{background:none;padding:0}}
 @media (max-width:520px){.hd h1{font-size:15px}.card{padding:13px}}
 </style>
 </head>
@@ -416,11 +451,15 @@ function migruj(){
   if(S.meta.typ!=='mieszkanie')S.meta.typ='dom';   // audyty sprzed 4.0 to domy z działką
   if(S.wyn===undefined)S.wyn=null;
   if(!S.rcn||typeof S.rcn!=='object')S.rcn={};
+  if(!S.koszty||typeof S.koszty!=='object')S.koszty={};
   /* 3.1 nadpisywał dane audytu ogłoszeniem i trzymał poprzednie w S.scr.zmiany.
      Odtwarzam obie wersje: ogłoszenie do S.ogl, wcześniejszy wpis wraca do S.meta. */
   if(Array.isArray(S.scr.zmiany)&&S.meta)S.scr.zmiany.forEach(x=>{S.ogl[x.pole]=x.nowe;S.meta[x.pole]=x.stare;});
   delete S.scr.zmiany;
   if(S.decyzja===undefined)S.decyzja=null;
+  /* do 4.5 otulina parku krajobrazowego miała wspólny kod z rezerwatem i wychodziła z niej wada blokująca */
+  if(S.a&&S.a.s_natura==='rezerwat'){const n=String((S.n&&S.n.s_natura)||'');
+    if(/otulin/i.test(n)&&/park\w*\s+krajobraz/i.test(n)&&!/rezerwa|park\w*\s+narodow/i.test(n))S.a.s_natura='otulina';}
   /* Audyt sprzed 3.0 nie zna trybów. Jeśli ma odpowiedzi albo notatki, był pełnym
      audytem i tak go otwieram, żeby nic nie zniknęło z widoku. Pusty stan czeka
      na wybór trybu na ekranie Start. */
@@ -441,7 +480,7 @@ function odznaczSprawdzenie(id){
   save();render();
 }
 const sprData=id=>{const x=S.s&&S.s[id];return x&&x.ts?new Date(x.ts).toLocaleDateString('pl-PL'):null;};
-const SRCLAB={prompt:'z promptu',reczne:'ręcznie',import:'z wklejki',archiwum:'ze starszego zapisu'};
+const SRCLAB={prompt:'z promptu',reczne:'ręcznie',import:'z wklejki',dopisek:'dopisane z bazy ogłoszeń',archiwum:'ze starszego zapisu'};
 const rozstrzygniete=c=>S.a[c.id]!=null&&S.a[c.id]!==''&&S.a[c.id]!=='?';
 const sprawdzone=c=>rozstrzygniete(c)||!!(S.s&&S.s[c.id]);
 const bezRozstrzygniecia=c=>!rozstrzygniete(c)&&!!(S.s&&S.s[c.id]);
@@ -453,7 +492,7 @@ function note(k,v){ S.n[k]=v; if(v&&v.trim())mark(k,'reczne'); save(); paintBar(
 /* ============================================================
    TOŻSAMOŚĆ APLIKACJI
    ============================================================ */
-const APP={name:'Audyt Nieruchomości', ver:'4.2', data:'listopad 2026',
+const APP={name:'Audyt Nieruchomości', ver:'4.8', data:'grudzień 2026',
   prawo:'stan prawny: sierpień 2026'};
 
 /* ============================================================
@@ -653,7 +692,7 @@ function zlecenie(zakres){
   return {app:APP.ver, ts:new Date().toISOString(), typ:typNier(), tryb:S.tryb||'pelny', zakres,
     adres:m.adres||'', ogloszenie:m.otodom||'',
     dzialka:{id:p.id||m.dzialka||'', lat:p.lat!=null?p.lat:null, lon:p.lon!=null?p.lon:null,
-      gmina:p.commune||'', powiat:p.county||'', obreb:p.region||'', pow:p.area||null},
+      gmina:p.commune||'', powiat:p.county||'', obreb:p.region||'', pow:p.area||null, wkt:p.wkt||''},
     oferta:{cena:m.cena||'', pow:m.powDom||'', powDzialka:m.powDzialka||'', rok:m.rok||'', rynekM2:m.rynekM2||''},
     fakty:knownFacts({}), pytania:cs.map(c=>c.id), odpowiedzi:odp};
 }
@@ -678,10 +717,14 @@ function codeUwaga(){
    (S.wyn.ts pamięta, który już wszedł) i tylko wtedy, gdy pasuje do tego audytu. */
 let WYNMSG='';
 const dataPl=ts=>ts?new Date(ts).toLocaleDateString('pl-PL')+' '+new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'';
+/* Od 4.5 plik trzyma też wyniki kilkunastu poprzednich przebiegów (AUDYT_WYNIKI_INNE), więc wynik
+   nie ginie, gdy przed otwarciem audytu pójdzie research innej nieruchomości. Biorę najstarszy
+   niewczytany pasujący, a gdy żaden nie pasuje, ostatni (karta powie, czego dotyczy). */
 function noweWyniki(){
-  const w=(typeof window!=='undefined')&&window.AUDYT_WYNIKI; if(!w||!w.tekst||!w.ts)return null;
-  if(S.wyn&&S.wyn.ts===w.ts)return null;
-  return w;
+  if(typeof window==='undefined')return null;
+  const byl=(S.wyn&&S.wyn.ts)||'', dobry=w=>w&&w.tekst&&w.ts&&w.ts>byl;
+  const pas=[].concat(window.AUDYT_WYNIKI_INNE||[],window.AUDYT_WYNIKI||[]).filter(w=>dobry(w)&&wynikiPasuja(w)).sort((a,b)=>a.ts<b.ts?-1:1);
+  return pas[0]||(dobry(window.AUDYT_WYNIKI)?window.AUDYT_WYNIKI:null);
 }
 function wynikiPasuja(w){
   const p=S.parcel||{}, m=S.meta||{}, k=w.klucz||{};
@@ -692,9 +735,15 @@ function wynikiPasuja(w){
 function przyjmijWyniki(wymus){
   const w=noweWyniki(); if(!w)return false;
   if(!wymus&&!wynikiPasuja(w))return false;
+  const przed={a:Object.assign({},S.a),n:Object.assign({},S.n),s:Object.assign({},S.s)};
+  /* pełna kopia sprzed wczytania, bez modeli terenu; brak miejsca nie blokuje wyników */
+  if(Object.keys(przed.a).length||Object.keys(przed.n).length)try{const k=Object.assign({},S);delete k.nmpt;delete k.nmt;
+    localStorage.setItem('audyt_kopia_wyniki',JSON.stringify({ts:new Date().toISOString(),stan:k}));}catch(e){}
   const {A,og}=wczytajOdpowiedz(w.tekst);
   const uw=importUwagi(A,true);
-  S.wyn={ts:w.ts,n:A.n,notes:A.notes,zakres:w.zakres||'',podsumowanie:w.podsumowanie||''};
+  zachowajStarsze(przed);
+  S.wyn={ts:w.ts,n:A.n,notes:A.notes,zakres:w.zakres||'',podsumowanie:w.podsumowanie||'',
+    zmiany:zmianyWynikow(przed,(S.wyn&&S.wyn.zmiany)||[])};
   /* od 4.2 research przynosi tabelę transakcji z rejestru cen (z linkami i dawnymi ogłoszeniami);
      nowsza zastępuje starszą, bo dotyczy tej samej nieruchomości */
   if(w.rcn&&typeof w.rcn==='object'&&Array.isArray(w.rcn.transakcje))S.rcn=w.rcn;
@@ -705,7 +754,155 @@ function przyjmijWyniki(wymus){
   dociagnijDzialke();
   return true;
 }
-function wynikiCard(){
+/* ---------- PONOWNY RESEARCH NIE GUBI USTALEŃ (od 4.8) ----------
+   Nowa notatka zastępowała starą w całości, razem z ustaleniami po rozmowach i wizytach. Teraz akapity
+   z datą na początku ([dd.mm.rrrr]) i całe notatki wpisane ręcznie zostają pod nową treścią.
+   Odpowiedzi ręcznej ani z dopisku nie kasuje wynik bez rozstrzygnięcia. */
+function zachowajStarsze(przed){
+  Object.keys(przed.n).forEach(id=>{
+    const st=String(przed.n[id]||'').trim(), nw=String(S.n[id]||''); if(!st||nw.indexOf(st)>=0)return;
+    const zDopisku=Object.values(S.dopiski||{}).some(d=>d.w.some(z=>z.id===id&&z.s&&z.s.src==='reczne'));
+    const reczna=zDopisku||(przed.s[id]&&przed.s[id].src==='reczne'), i=st.search(/(^|\n)\[\d{2}\.\d{2}\.\d{4}\]/);
+    const zost=reczna?[st]:i<0?[]:st.slice(i).trim().split(/\n\n(?=\[\d{2}\.\d{2}\.\d{4}\])/);
+    zost.filter(x=>S.n[id]==null||S.n[id].indexOf(x)<0).forEach(x=>{S.n[id]=(S.n[id]?S.n[id]+'\n\n':'')+x;});
+  });
+  Object.keys(przed.a).forEach(id=>{
+    const a=przed.a[id], z=przed.s[id]&&przed.s[id].src;
+    if((z==='reczne'||z==='dopisek')&&a!=null&&a!==''&&a!=='?'&&(S.a[id]==null||S.a[id]===''||S.a[id]==='?')){S.a[id]=a;S.s[id]=przed.s[id];}
+  });
+}
+/* ---------- CO WYNIKI ZMIENIŁY ----------
+   Wczytanie idzie samo, więc zmiana wcześniejszej odpowiedzi nie może przejść po cichu.
+   Zapisuję poprzednią wersję odpowiedzi, a przy punktach wypełnianych ręcznie także notatki. */
+function zmianyWynikow(przed,stare){
+  const out=stare.slice();
+  allChecksRaw().forEach(c=>{
+    const id=c.id, a=przed.a[id], n=String(przed.n[id]||'').trim();
+    const zmA=a!=null&&a!==''&&a!=='?'&&S.a[id]!==a;
+    const zmN=n&&przed.s[id]&&przed.s[id].src==='reczne'&&String(S.n[id]||'').indexOf(n)<0;
+    if((zmA||zmN)&&!out.some(x=>x.id===id))out.push({id,a:a==null?'':a,n:przed.n[id]||'',s:przed.s[id]||null});
+  });
+  return out;
+}
+function przywrocOdp(id){
+  const l=(S.wyn&&S.wyn.zmiany)||[], x=l.find(z=>z.id===id); if(!x)return;
+  if(x.a==='')delete S.a[id]; else S.a[id]=x.a;
+  if(x.n)S.n[id]=x.n; else delete S.n[id];
+  if(x.s)S.s[id]=x.s; else delete S.s[id];
+  S.wyn.zmiany=l.filter(z=>z.id!==id); save(); render();
+}
+function zmianyCard(){
+  const l=(S.wyn&&S.wyn.zmiany)||[]; if(!l.length)return '';
+  return `<div class="msg info" style="margin:0 0 9px"><b>Wyniki zmieniły Twoje wcześniejsze odpowiedzi (${l.length}).</b>${l.map(x=>{
+    const c=allChecksRaw().find(q=>q.id===x.id); if(!c)return '';
+    const op=v=>v==null||v===''?'brak odpowiedzi':(c.opts&&(c.opts.find(o=>o[0]===v)||[])[1])||v;
+    return `<div style="margin-top:8px">${esc(c.q)}<br>Było: ${esc(op(x.a))}. Jest: ${esc(op(S.a[x.id]))}.${x.n&&x.n!==S.n[x.id]?`<br><small>Poprzednia notatka: ${esc(x.n)}</small>`:''}
+      <button class="btn sm sec" style="margin-left:6px" onclick="przywrocOdp('${x.id}')">Przywróć</button></div>`;}).join('')}
+    <button class="btn sm sec" style="margin-top:9px" onclick="S.wyn.zmiany=[];save();render()">Zostaw nowe</button></div>`;
+}
+/* ---------- PLIKI Z DYSKU WCZYTUJĄ SIĘ SAME (od 4.5) ----------
+   Otwarta strona co 20 sekund i po powrocie do karty zagląda do dane/wyniki-widok.js, a gdy działka
+   nie ma modelu pokrycia terenu, także do dane/modele/<działka>.js (zapisuje je research.js).
+   Nie trzeba odświeżać strony ani wskazywać plików. W trakcie pisania czekam, żeby nie zabrać kursora. */
+const slugDzialki=id=>String(id||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const pliki=()=>zDysku()||(typeof window!=='undefined'&&!!window.AUDYT_FOLDER);
+let MODEL_PROBA={id:'',ts:0};
+function wczytajSkrypt(src,po){
+  const s=document.createElement('script'); s.src=src+'?'+Date.now();
+  s.onload=()=>{s.remove();po(true);}; s.onerror=()=>{s.remove();po(false);};
+  (document.head||document.body).appendChild(s);
+}
+function piszeTeraz(){
+  const e=document.activeElement;
+  return !!(e&&/^(TEXTAREA|INPUT|SELECT)$/.test(e.tagName||'')&&document.hasFocus&&document.hasFocus());
+}
+function sprawdzPliki(){
+  if(!pliki()||document.hidden||piszeTeraz())return;
+  wczytajSkrypt('dane/wyniki-widok.js',ok=>{
+    let zm=false;
+    if(ok&&!piszeTeraz()){let i=0; while(i++<15&&przyjmijWyniki(false))zm=true;}
+    if(zm)render();
+    sprawdzModel(zm);
+    wczytajSkrypt('dane/dopiski.js',ok2=>{if(ok2&&!piszeTeraz()&&przyjmijDopiski())render();});
+  });
+}
+function sprawdzModel(odRazu){
+  const p=S.parcel; if(!pliki()||!p||!p.id||typNier()!=='dom'||S.modelBez===p.id||modelGotowy())return;
+  if(!odRazu&&MODEL_PROBA.id===p.id&&Date.now()-MODEL_PROBA.ts<60000)return;
+  MODEL_PROBA={id:p.id,ts:Date.now()};
+  wczytajSkrypt('dane/modele/'+slugDzialki(p.id)+'.js',ok=>{ if(ok&&!piszeTeraz()&&przyjmijModelZPliku(window.AUDYT_MODEL))render(); else if(ok)MODEL_PROBA.ts=0; });
+}
+function przyjmijModelZPliku(m){
+  const p=S.parcel; if(!m||!m.nmpt||!p||p.id!==m.id||modelGotowy())return false;
+  const st={nmpt:S.nmpt,nmt:S.nmt,parcel:Object.assign({},p)};
+  /* działka z samym numerem (np. z ogłoszenia) dostaje przy okazji położenie i granice z ULDK */
+  if(p.lat==null&&m.lat!=null){p.lat=m.lat;p.lon=m.lon;}
+  if(!p.wkt&&m.wkt&&dist(p.lat,p.lon,m.lat,m.lon)<500){p.wkt=m.wkt;p.area=p.area||wktArea(m.wkt);}
+  S.nmpt=m.nmpt; if(m.nmt)S.nmt=m.nmt; else delete S.nmt;
+  NMPT_MEM=null;
+  if(!modelGotowy()){S.nmpt=st.nmpt;S.nmt=st.nmt;S.parcel=st.parcel;NMPT_MEM=null;return false;}
+  if(S.sun)S.sun.punkt=null;
+  SUNMSG=`<div class="msg ok">Model terenu wczytał się sam z dysku. Cienie liczą się teraz z budynków i drzew w okolicy.${m.uklad==='kron'
+    ?' To starsza wersja modelu, bo nowsza nie ma tu danych, więc może nie mieć budynków i drzew z ostatnich lat.':''}</div>`;
+  save(); return true;
+}
+function zlecModel(){
+  const p=S.parcel||{}, f=folderAudytu(); if(!p.id)return;
+  delete S.modelBez; save();
+  const q='Audyt nieruchomości: pobierz model terenu. Uruchom w folderze projektu: node research.js model "'+p.id+'" i powiedz jednym zdaniem, czy się udało. Strona wczyta plik sama.';
+  location.href='claude://code/new?'+(f?'folder='+encodeURIComponent(f)+'&':'')+'q='+encodeURIComponent(q);
+}
+function wynikiCard(){return wynikiCardTresc()+zmianyCard()+dopiskiCard();}
+/* ---------- DOPISKI Z DYSKU (od 4.7) ----------
+   dane/dopiski.js: window.AUDYT_DOPISKI=[{id,ts,zrodlo,klucz:{adres,ogloszenie,dzialka},wpisy:[{id,a?,n}]}].
+   Inaczej niż wyniki researchu, dopisek niczego nie zastępuje: notatka dostaje nowy akapit z datą na końcu,
+   a odpowiedź wchodzi tylko tam, gdzie jej nie było. Przed zmianą zapisuję kopię audytu bez modeli terenu
+   w localStorage (audyt_kopia_dopisek). Gdy kopia albo zapis się nie uda, dopisek nie wchodzi. */
+function przyjmijDopiski(){
+  const l=(typeof window!=='undefined'&&window.AUDYT_DOPISKI)||[]; let bylo=false;
+  if(!Array.isArray(l))return false;
+  l.forEach(d=>{
+    if(!d||!d.id||!Array.isArray(d.wpisy)||(S.dopiski&&S.dopiski[d.id])||!S.tryb||!wynikiPasuja(d))return;
+    const przed={a:Object.assign({},S.a),n:Object.assign({},S.n),s:Object.assign({},S.s),d:Object.assign({},S.dopiski)};
+    try{const k=Object.assign({},S);delete k.nmpt;delete k.nmt;
+      localStorage.setItem('audyt_kopia_dopisek',JSON.stringify({ts:new Date().toISOString(),dopisek:d.id,stan:k}));}catch(e){return;}
+    const w=[];
+    d.wpisy.forEach(x=>{
+      const c=allChecksRaw().find(q=>q.id===x.id); if(!c)return;
+      const wolne=S.a[x.id]==null||S.a[x.id]===''||S.a[x.id]==='?', kod=x.a&&wolne&&(c.opts||[]).some(o=>o[0]===x.a)?x.a:'';
+      const st=String(S.n[x.id]||''), dod=x.n&&st.indexOf(x.n)<0?(st.trim()?'\n\n':'')+x.n:'';
+      if(!kod&&!dod)return;
+      const z={id:x.id,s:S.s[x.id]||null}; if(kod){z.a=kod;z.bylo=S.a[x.id]==null?null:S.a[x.id];S.a[x.id]=kod;} if(dod){z.n=dod;S.n[x.id]=st+dod;}
+      mark(x.id,'dopisek',d.ts); w.push(z);
+    });
+    S.dopiski=Object.assign({},S.dopiski,{[d.id]:{ts:d.ts,zrodlo:d.zrodlo||'',w}});
+    save();
+    let ok=false; try{ok=JSON.stringify(JSON.parse(localStorage.getItem('audyt_v1')).dopiski)===JSON.stringify(S.dopiski);}catch(e){}
+    if(!ok){S.a=przed.a;S.n=przed.n;S.s=przed.s;S.dopiski=przed.d;return;}
+    bylo=true;
+  });
+  return bylo;
+}
+/* cofa tylko to, co wniósł dopisek; późniejsze zmiany w tych samych polach zostają */
+function cofnijDopisek(id){
+  const d=S.dopiski&&S.dopiski[id]; if(!d)return;
+  d.w.forEach(z=>{
+    if(z.a&&S.a[z.id]===z.a){if(z.bylo==null)delete S.a[z.id];else S.a[z.id]=z.bylo;}
+    if(z.n&&S.n[z.id]){const t=S.n[z.id].replace(z.n,()=>'');if(t.trim())S.n[z.id]=t;else delete S.n[z.id];}
+    if(S.s[z.id]&&S.s[z.id].src==='dopisek'){if(z.s)S.s[z.id]=z.s;else delete S.s[z.id];}
+  });
+  S.dopiski[id]={ts:d.ts,zrodlo:d.zrodlo,w:[],cofniete:true,ukryte:true}; save(); render();
+}
+function dopiskiCard(){
+  const l=Object.keys(S.dopiski||{}).filter(k=>!S.dopiski[k].ukryte&&S.dopiski[k].w.length);
+  return l.map(k=>{const d=S.dopiski[k], o=d.w.filter(z=>z.a).length;
+    return `<div class="msg info" style="margin:0 0 9px"><b>Dopisałem ustalenia: ${esc(d.zrodlo||'z dysku')} (${esc(dataPl(d.ts))}).</b>
+      Punktów: ${d.w.length}, w tym nowych odpowiedzi: ${o}. Wcześniejsze odpowiedzi i notatki zostały bez zmian.
+      <div style="margin-top:6px;font-size:12.5px">${d.w.map(z=>{const c=allChecksRaw().find(q=>q.id===z.id);return c?esc(c.q):'';}).filter(Boolean).join('<br>')}</div>
+      <button class="btn sm sec" style="margin-top:8px" onclick="S.dopiski['${esc(k)}'].ukryte=true;save();render()">Rozumiem</button>
+      <button class="btn sm sec" style="margin:8px 0 0 6px" onclick="cofnijDopisek('${esc(k)}')">Cofnij dopisek</button></div>`;}).join('');
+}
+function wynikiCardTresc(){
   const w=noweWyniki(), ost=S.wyn;
   if(WYNMSG)return WYNMSG;
   if(w&&!wynikiPasuja(w))return `<div class="msg info" style="margin:0 0 9px">Na dysku jest plik z wynikami Claude Code dla innej nieruchomości${w.klucz&&w.klucz.adres?' („'+esc(w.klucz.adres)+'”)':''}, z ${esc(dataPl(w.ts))}. Do tego audytu nie pasuje, więc go nie wczytałem.
@@ -1499,7 +1696,7 @@ function loadFile(e){
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(r.result);
-    Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,d);S.plik=f.name;migruj();save();TAB='start';RAP_WIDOK='';SCRMSG='';render();
+    Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,d);S.plik=f.name;migruj();save();TAB='start';RAP_WIDOK='';SCRMSG='';WYNMSG='';SUNMSG='';render();sprawdzPliki();
   }catch(x){alert('Nie udało się wczytać pliku.');}};
   r.readAsText(f);
 }
@@ -1544,6 +1741,110 @@ const checksTrybu=()=>allChecks().filter(wTrybie);
 const modulyTrybu=()=>M.filter(m=>dlaTypu(m)&&m.checks.some(wTrybie));
 
 /* ---------- FLAGI ---------- */
+/* ---------- OCENA USTALEŃ (od 4.6) ----------
+   Kolor flagi mówi, że coś jest do zauważenia, ale nie mówi, ile to waży ani czy wolno to odjąć od ceny.
+   Dlatego każda flaga poza zieloną dostaje:
+     r: 'stop' warunek umowy, bez niego nie podpisujesz
+        'koszt' potwierdzona wada, wchodzi do ceny
+        'spr'   podejrzenie: kwota pojawia się dopiero, gdy sprawdzenie je potwierdzi
+        'info'  cecha albo twoja preferencja, nie argument do ceny
+     waga: 3 ważne, 2 średnie, 1 drobiazg
+     dl: dlaczego tyle waży, kr: następny krok, pr: o co poprosić sprzedającego w piśmie
+   Przy 'spr' i 'info' widełki z flagi idą do pmin i pmax, a cmin i cmax zostają zerem, więc żadna suma,
+   propozycja ceny ani pismo nie liczy ich jako kosztu. Klucz: id pytania albo id|kod. */
+const RODZAJE={stop:'Zanim cokolwiek podpiszesz',koszt:'Obniża cenę',spr:'Do sprawdzenia, dopiero wynik da kwotę',info:'Nie podnoś w negocjacjach'};
+const WAGI={3:'Ważne',2:'Średnie',1:'Drobiazg'};
+const OCENY={
+ 'kw_wlasciciel|spadek':{r:'stop',waga:3,dl:'Jeśli podpisze nie ta osoba albo nie wszyscy spadkobiercy, nie kupisz całego domu.',kr:'Przeczytaj prawomocne postanowienie albo akt poświadczenia dziedziczenia przed umową przedwstępną i pokaż go notariuszowi.',pr:'dokument potwierdzający nabycie spadku i listę wszystkich spadkobierców'},
+ 'kw_wlasciciel|wspol':{r:'spr',waga:3,dl:'Do sprzedaży całości potrzeba zgody wszystkich współwłaścicieli.',kr:'Ustal, czy wszyscy podpisują akt.',pr:'potwierdzenie, że umowę podpiszą wszyscy współwłaściciele'},
+ 'kw_wlasciciel|pelnomocnik':{r:'spr',waga:2,dl:'Pełnomocnictwo do sprzedaży musi mieć formę aktu notarialnego.',kr:'Poproś o pełnomocnictwo i pokaż je notariuszowi.',pr:'pełnomocnictwo w formie aktu notarialnego'},
+ 'kw_hipoteka':{r:'spr',waga:3,dl:'Hipoteka zwykle nie blokuje zakupu, ale trzeba ją spłacić z ceny.',kr:'Poproś o zaświadczenie banku z kwotą spłaty i promesę wykreślenia.',pr:'zaświadczenie banku o kwocie do spłaty i promesę wykreślenia hipoteki'},
+ 'kw_powierzchnia':{r:'spr',waga:2,kr:'Zapytaj notariusza, czy przed aktem trzeba sprostować księgę.'},
+ 'kw_quoad':{r:'spr',waga:2},'kw_przesyl':{r:'spr',waga:2,kr:'Sprawdź na mapie, którędy biegnie pas służebności i czy przeszkadza w twoich planach.'},
+ 'kw_zameldowani|sprzedajacy':{r:'spr',waga:1,kr:'Wpisz do umowy termin wymeldowania.'},
+ 'kw_forma':{r:'info',waga:2,dl:'To rodzaj prawa, a nie wada. Liczy się przy porównaniu z innymi ofertami.'},
+ 'kw_forma|udzial':{r:'stop',waga:3},
+ 'p_mpzp|nie':{r:'info',waga:1,dl:'Dom już stoi, więc brak planu nie przeszkadza w zakupie ani w mieszkaniu. Liczy się przy rozbudowie i przy pustych działkach obok.',kr:'Telefon do gminy ma sens w dwóch sprawach: czy dla pustych działek obok toczy się postępowanie o warunki zabudowy i czy gmina szykuje tu plan miejscowy. O sam dom nie musisz pytać.'},
+ 'p_planogolny|projekt':{r:'info',waga:1},'p_planogolny|brak':{r:'spr',waga:2,dl:'Dom już stoi, więc to nie blokuje zakupu. Blokuje rozbudowę i nowe domy na pustych działkach obok, dopóki gmina nie uchwali planu.',kr:'Zapytaj w gminie o termin uchwalenia, jeśli planujesz rozbudowę.'},
+ 'p_przezn|MW':{r:'info',waga:2},'p_przezn|RM':{r:'spr',waga:2},'p_wz':{r:'info',waga:1},'p_linia':{r:'info',waga:1},'p_arch':{r:'info',waga:1},'p_wskazniki':{r:'info',waga:1},
+ 'p_konserw':{r:'spr',waga:2,dl:'Koszt pojawia się dopiero przy remoncie albo rozbudowie.',kr:'Zapytaj konserwatora, jakie prace wymagają zgody.'},
+ 'g_uzytek|R':{r:'spr',waga:2},'g_uzytek|Ps':{r:'info',waga:1},'g_uzytek|N':{r:'info',waga:1},'g_uzytek|Lz':{r:'info',waga:1},
+ 'g_klasa':{r:'info',waga:1,dl:'Klasa gruntu kosztuje przy budowie. Przy stojącym domu nie zmienia wartości.'},
+ 'g_geo|gl':{r:'spr',waga:2,kr:'Sprawdź z inspektorem pęknięcia i wilgoć w dolnej części ścian.'},'g_geo|ip':{r:'spr',waga:2,kr:'Sprawdź z inspektorem ukośne pęknięcia ścian.'},'g_geo|Nm':{r:'spr',waga:3,kr:'Sprawdź z inspektorem, czy dom osiada.'},
+ 'g_woda':{r:'spr',waga:2,kr:'Obejrzyj działkę po deszczu i zapytaj sąsiadów o stojącą wodę.'},
+ 'g_ksztalt':{r:'info',waga:1},'g_historia|zabudowa':{r:'spr',waga:1},'g_spadek|sredni':{r:'info',waga:1},'g_spadek|duzy':{r:'spr',waga:2},'g_slonce':{r:'info',waga:2,dl:'Wpływa na komfort i odsprzedaż, ale nie da się tego naprawić ani policzyć jako kosztu.'},
+ 'b_pozwolenie|czesc':{r:'spr',waga:3,dl:'Brak papieru to nie koszt. Koszt pojawia się, gdy okaże się, że domu nie odebrano albo zbudowano go inaczej niż w projekcie.',kr:'Poproś o pozwolenie na budowę i zawiadomienie o zakończeniu budowy. Jeśli sprzedający ich nie ma, zapytaj w starostwie i w nadzorze budowlanym (PINB), nie w gminie.',pr:'pozwolenie na budowę oraz zawiadomienie o zakończeniu budowy albo pozwolenie na użytkowanie'},
+ 'b_pozwolenie|stary':{r:'spr',waga:2,kr:'Zapytaj w nadzorze budowlanym (PINB), czy nie toczy się postępowanie.'},
+ 'b_samowola|drobne':{r:'spr',waga:2,kr:'Poproś inspektora o listę różnic między projektem a domem.'},
+ 'b_pokrycie|blachodach':{r:'info',waga:1,dl:'Materiał nie jest wadą. Liczą się wiek i stan dachu, a młody i szczelny dach nie daje powodu do obniżki.',kr:'Poproś inspektora o ocenę powłoki, obróbek i wkrętów. Jeśli znajdzie rdzę albo przeciek, zmień odpowiedź o stanie dachu i dopiero wtedy pojawi się kwota.'},
+ 'b_termo|brak':{r:'spr',waga:2},'b_swiadectwo|brak':{r:'spr',waga:1,dl:'Sprzedający i tak musi przekazać świadectwo najpóźniej przy akcie.',kr:'Poproś o świadectwo przed ustaleniem ceny.',pr:'świadectwo charakterystyki energetycznej'},
+ 'b_okna|dwa_nowe':{r:'info',waga:1},'b_historia|drobne':{r:'spr',waga:2,kr:'Niech inspektor sprawdzi, czy przyczyna została usunięta.'},
+ 'b_instalacje|czesc':{r:'spr',waga:3,dl:'Nie wiadomo jeszcze, czy cokolwiek trzeba wymieniać. Przy elektryce chodzi też o bezpieczeństwo.',kr:'Zleć pomiary elektryczne albo poproś o protokół. Dopiero zły wynik uzasadnia rozmowę o koszcie wymiany.',pr:'protokół z pomiarów instalacji elektrycznej'},
+ 'b_kominek|nie':{r:'koszt',waga:2,dl:'Wada jest w dokumentach, więc sprzedającemu trudno ją podważyć. Liczy się, jeśli sprzedający reklamuje kominek jako ogrzewanie.',kr:'Poproś kominiarza o wycenę filtra i wymiany wkładu, dopiero wtedy podaj kwotę.'},
+ 'b_ekspert|nie':{r:'spr',waga:3,kr:'Umów inspekcję przed umową przedwstępną.'},
+ 'w_uklad|dopracowania':{r:'info',waga:2,dl:'To twoje potrzeby, nie wada domu. Koszt przebudowy dolicz do swojego budżetu, ale sprzedający nie musi go uznać.',kr:'Poproś wykonawcę o wycenę i wpisz ją w kosztach zakupu jako remont.'},
+ 'w_uklad|zly':{r:'info',waga:3,dl:'To twoje potrzeby, nie wada domu. Policz przebudowę w swoim budżecie, zanim zdecydujesz.'},
+ 'w_nosne|nie':{r:'spr',waga:2,dl:'Ważne tylko wtedy, gdy chcesz ruszać ściany.',kr:'Rozstrzyga inspektor z uprawnieniami konstrukcyjnymi, przed kuciem.'},
+ 'w_miejsce':{r:'info',waga:1,dl:'To twoje potrzeby, nie wada domu.'},'w_swiatlo':{r:'info',waga:2},
+ 'u_kanal|oczyszcz':{r:'spr',waga:2},'u_gaz|brak':{r:'info',waga:1},'u_gaz|siecblisko':{r:'info',waga:1},'u_internet':{r:'info',waga:1},'u_przez':{r:'spr',waga:2},
+ 'd_typ|wewn_udzial':{r:'spr',waga:2},'d_typ|wewn_sluz':{r:'spr',waga:2},
+ 'd_zjazd|istnieje':{r:'spr',waga:1,dl:'Przy domu używanym od lat to zwykle formalność.',kr:'Zapytaj zarządcę drogi, czy zjazd jest w ewidencji.'},
+ 'd_szer|waska':{r:'info',waga:1},'d_utrzym|gmina_grunt':{r:'info',waga:1},
+ 's_powodz|q500':{r:'info',waga:2},'s_natura|natura':{r:'spr',waga:2,dl:'Dotyczy rozbudowy i wycinki, nie mieszkania w stojącym domu.'},'s_natura|park':{r:'spr',waga:2,dl:'Dotyczy rozbudowy i wycinki, nie mieszkania w stojącym domu.'},
+ 's_natura|obszar':{r:'info',waga:1},'s_natura|otulina':{r:'info',waga:1,dl:'Dla stojącego domu to raczej zaleta, bo utrudnia uciążliwe inwestycje obok.',kr:'Zajrzyj do planu ogólnego gminy tylko wtedy, gdy planujesz rozbudowę.'},
+ 's_smog':{r:'info',waga:1},'s_drzewa':{r:'info',waga:1},'s_halas_mapa|podwyz':{r:'spr',waga:2},'s_gornictwo|dawny':{r:'spr',waga:2},'s_zaklady':{r:'spr',waga:2},
+ 'n_mpzp_sasiad|uslugi':{r:'info',waga:1},'n_mpzp_sasiad|rolne':{r:'info',waga:1},
+ 'n_halas|raz':{r:'spr',waga:1,kr:'Przyjedź jeszcze rano i wieczorem.'},'n_sasiedzi|nie':{r:'spr',waga:1,kr:'Zapytaj dwóch sąsiadów przy następnej wizycie.'},
+ 'n_plany|tak':{r:'spr',waga:2,dl:'Sama odpowiedź „tak” nic nie znaczy dla ceny. Kanalizacja albo chodnik podnosi wartość, a głośna droga ją obniża.',kr:'Przeczytaj w notatce, co to za inwestycja i jak daleko. Do ceny podnoś tylko taką, która realnie pogarsza okolicę, i nazwij ją po imieniu.'},
+ 'n_pozwolenia':{r:'spr',waga:2},'c_rcn|powyzej':{r:'koszt',waga:3,dl:'Cena podobnych domów to najmocniejszy argument, bo nie trzeba niczego naprawiać, żeby go użyć.',kr:'Przygotuj trzy podobne transakcje. Jedna to za mało, żeby się na nią powołać.'},
+ 'c_cechy':{r:'info',waga:2,dl:'Różnice wobec porównań uwzględnij w stawce za metr, inaczej policzysz je dwa razy.'},
+ 'c_czas':{r:'info',waga:1},'c_negocjacje':{r:'spr',waga:1},'c_powod':{r:'spr',waga:1,kr:'Zapytaj wprost.'}
+};
+function ocena(f){
+  if(!f||f.lv==='green'||f.r)return f;
+  const o=OCENY[f.cid+'|'+f.kod]||OCENY[f.cid]||{};
+  f.r=o.r||(f.lv==='red'?'stop':(f.cmin||f.cmax)?'koszt':f.arg?'spr':'info');
+  if(f.lv==='red'&&f.r!=='stop')f.lv='yellow';
+  f.waga=o.waga||(f.lv==='red'?3:f.r==='info'?1:2);
+  f.dl=o.dl||''; f.kr=o.kr||''; f.pr=o.pr||'';
+  f.pmin=0; f.pmax=0;
+  if(f.r==='spr'||f.r==='info'){f.pmin=f.cmin||0;f.pmax=f.cmax||0;f.cmin=0;f.cmax=0;}
+  return f;
+}
+const widelki=(a,b)=>b?(a&&a!==b?fmt(a)+'–'+fmt(b):(a?'':'do ')+fmt(b))+' zł':'';
+/* jedna komórka „ile” w całym raporcie, zawsze z informacją, skąd kwota */
+function ileKom(x){
+  const wyc=S.neg&&S.neg.wyceny&&S.neg.wyceny['f:'+x.cid], st=S.neg&&S.neg.items&&S.neg.items['f:'+x.cid];
+  const moja=st&&st.on&&+st.kwota?'<b>'+fmt(+st.kwota)+' zł</b><br><small>twoja kwota z Negocjacji</small>':'';
+  if(moja)return moja;
+  if(wyc&&(wyc.min||wyc.max))return '<b>'+widelki(wyc.min,wyc.max)+'</b><br><small>wycena wg cen regionu</small>';
+  if(x.cid==='c_rcn'){const r=rynek();return r&&r.roznica>0?'<b>'+fmt(r.nadwyzka)+' zł</b><br><small>różnica wobec '+fmt(r.stawka)+' zł/m²</small>'
+    :'<b>do policzenia</b><br><small>wpisz stawkę za m² w sekcji Cena</small>';}
+  if(x.cmax)return '<b>'+widelki(x.cmin,x.cmax)+'</b><br><small>typowe widełki programu, nie wycena tego domu</small>';
+  if(x.r==='stop')return '<b>bez kwoty</b><br><small>to warunek umowy, nie rabat</small>';
+  if(x.r==='koszt')return '<b>do wyceny</b><br><small>poproś wykonawcę o kwotę</small>';
+  if(x.r==='spr')return '<b>dziś 0 zł</b>'+(x.pmax?'<br><small>gdyby się potwierdziło, typowo '+widelki(x.pmin,x.pmax)+'</small>':'');
+  return '<b>0 zł</b>';
+}
+/* najnowszy fragment notatki: dopiski mają datę w nawiasie kwadratowym na początku */
+function notatkaNowa(id){
+  const t=String((S.n&&S.n[id])||'').trim(); if(!t)return '';
+  const cz=t.split(/\n+(?=\[\d{1,2}\.\d{1,2}\.\d{4}\])/), o=cz[cz.length-1];
+  if(o.length<=420)return o;
+  const c=o.slice(0,420), k=c.lastIndexOf('. ');
+  return (k>150?c.slice(0,k+1):c.replace(/\s\S*$/,''))+' (…)';
+}
+function tabUstalen(l,zKrokiem,bezNotatek){
+  return `<table class="rust"><tr><th>Co</th><th>Waga</th><th>Ile z ceny</th></tr>${l.map(x=>{
+    /* przy inwestycjach liczy się cała lista, nie ostatni dopisek */
+    const n=bezNotatek?'':x.cid==='n_plany'?String(S.n.n_plany||'').trim():notatkaNowa(x.cid);
+    return `<tr><td><b>${esc(x.t)}</b> <span style="color:#777;font-size:11.5px">${esc(x.mname)}</span>
+      ${n?`<div style="font-size:12.5px"><b>U ciebie:</b> ${esc(n)}</div>`:''}
+      ${x.dl||!n?`<div style="color:#555;font-size:12px">${esc(x.dl||strip(x.w).slice(0,300))}</div>`:''}
+      ${zKrokiem&&x.kr?`<div style="font-size:12px"><b>Co zrobić:</b> ${esc(x.kr)}</div>`:''}</td>
+      <td style="white-space:nowrap">${WAGI[x.waga]}</td><td style="min-width:120px">${ileKom(x)}</td></tr>`;}).join('')}</table>`;
+}
+const wagaSort=(a,b)=>(b.waga-a.waga)||((b.cmax||b.pmax||0)-(a.cmax||a.pmax||0));
 function flagsAll(core){
   /* core=true liczy wyłącznie pytania screeningu. Bez argumentu zakres idzie
      za trybem audytu, więc w screeningu nie świecą flagi z pytań ukrytych. */
@@ -1552,11 +1853,11 @@ function flagsAll(core){
   M.filter(dlaTypu).forEach(m=>m.checks.forEach(c=>{
     if(!c.flag||(core&&!c.core)||!dlaTypu(c))return;
     const v=S.a[c.id]; if(v==null||v===''||v==='?')return;
-    const f=c.flag(v); if(f)out.push({...f,mid:m.id,mname:m.name,cid:c.id,q:c.q});
+    const f=c.flag(v); if(f)out.push(ocena({...f,mid:m.id,mname:m.name,cid:c.id,kod:v,q:c.q}));
   }));
   if(S.poi&&S.poi.list)S.poi.list.forEach(p=>{
-    if(p.lv==='red'||p.lv==='yellow')out.push({lv:p.lv,t:p.n+' w odległości '+p.dtxt,w:p.w,cmin:0,cmax:0,
-      arg:p.n+' w odległości '+p.dtxt+' od nieruchomości.',mid:'m8',mname:'Sąsiedztwo',cid:'poi_'+p.k});
+    if(p.lv==='red'||p.lv==='yellow')out.push(ocena({lv:p.lv,t:p.n+' w odległości '+p.dtxt,w:p.w,cmin:0,cmax:0,
+      arg:p.n+' w odległości '+p.dtxt+' od nieruchomości.',mid:'m8',mname:'Sąsiedztwo',cid:'poi_'+p.k}));
   });
   return out;
 }
@@ -1961,7 +2262,7 @@ Ogłoszenie pośrednika bez takich wzmianek to brak danych, a nie kod zgadza: zo
   why:'Podstawowa weryfikacja, którą łatwo pominąć przy sympatycznym sprzedającym.',
   type:'select', opts:[['zgadza','Zgadza się w pełni'],['wspol','Współwłasność — kilka osób'],['spadek','Spadkobiercy / nieuregulowane'],['pelnomocnik','Sprzedaje pełnomocnik'],['?','Nie sprawdzone']],
   flag:v=>{
-    if(v==='spadek')return R('Nieuregulowany stan spadkowy','Dopóki nie ma prawomocnego postanowienia o stwierdzeniu nabycia spadku albo aktu poświadczenia dziedziczenia oraz ujawnienia spadkobierców w księdze, nie ma kogo kupić. Dodatkowo potrzebne będzie zaświadczenie z urzędu skarbowego o uregulowaniu podatku od spadku.',0,0,'Nieuregulowany stan prawny po spadkobiercach.');
+    if(v==='spadek')return R('Nieuregulowany stan spadkowy','Dopóki nie ma prawomocnego postanowienia o stwierdzeniu nabycia spadku albo aktu poświadczenia dziedziczenia oraz ujawnienia spadkobierców w księdze, nie wiadomo, kto może sprzedać cały dom. Notariusz powie, czy potrzebne jest też zaświadczenie z urzędu skarbowego.',0,0,'Nieuregulowany stan prawny po spadkobiercach.');
     if(v==='wspol')return Y('Współwłasność','Do sprzedaży całości potrzebna zgoda i obecność wszystkich współwłaścicieli u notariusza. Uważaj zwłaszcza na małżeństwa: przy wspólności majątkowej wymagana jest zgoda obojga, nawet gdy w księdze wpisana jest jedna osoba.',0,0,null);
     if(v==='pelnomocnik')return Y('Sprzedaż przez pełnomocnika','Sprawdź pełnomocnictwo: musi być w formie aktu notarialnego, obejmować wprost zbycie tej nieruchomości i być aktualne. Zweryfikuj, czy mocodawca żyje — pełnomocnictwo wygasa z chwilą śmierci.',0,0,null);
     if(v==='zgadza')return G('Właściciel zweryfikowany','');
@@ -2174,7 +2475,7 @@ Jeśli ogłoszenie nie mówi o windzie, nie zgaduj: zostaw notatkę z piętrem i
   manual:`<b>Telefon do wydziału architektury albo planowania przestrzennego urzędu gminy.</b> Podajesz numer działki i pytasz wprost, czy jest objęta planem miejscowym. To pytanie, na które odpowiadają w minutę.
    <br><br><b>Wypis i wyrys z planu miejscowego</b> — dokument urzędowy, kilkadziesiąt złotych, kilka do kilkunastu dni. Wniosek w urzędzie gminy, osobiście, pocztą albo przez ePUAP. Warto go zamówić, gdy transakcja robi się poważna, bo podgląd na mapie nie ma mocy dowodowej.
    <br><br><b>Zaświadczenie o przeznaczeniu w planie</b> to inny, tańszy dokument, wystarczający, gdy chcesz tylko potwierdzić przeznaczenie.`,
-  flag:v=>v==='nie'?Y('Brak planu miejscowego','Wszystko zależy od decyzji o warunkach zabudowy, a te po 1 września 2026 wymagają planu ogólnego gminy i położenia w obszarze uzupełnienia zabudowy. Jeśli gmina nie uchwali planu ogólnego w terminie, wydawanie nowych WZ się zablokuje.',0,0,'Brak planu miejscowego — możliwości zabudowy zależne od uznaniowej decyzji WZ i stanu prac gminy nad planem ogólnym.'):(v==='tak'?G('Działka objęta MPZP','Najbardziej przewidywalna sytuacja.'):null),
+  flag:v=>v==='nie'?Y('Brak planu miejscowego',S.a&&S.a.p_planogolny==='uchwalony'?'Gmina ma uchwalony plan ogólny, więc o rozbudowie i o nowych domach na pustych działkach obok decydują warunki zabudowy, wydawane w obszarze uzupełnienia zabudowy.':'O rozbudowie i o nowych domach obok decydują warunki zabudowy. Od 1 września 2026 gmina wydaje je tylko w zgodzie z planem ogólnym i w obszarze uzupełnienia zabudowy, więc sprawdź też pytanie o plan ogólny.',0,0,null):(v==='tak'?G('Działka objęta MPZP','Najbardziej przewidywalna sytuacja.'):null),
   help:`<b>Gdzie sprawdzić:</b>
    <ol><li>Portal mapowy gminy (najszybciej: wyszukaj „<i>[nazwa gminy] mpzp mapa</i>").</li>
    <li>Geoportal Krajowy — warstwa planów miejscowych.</li>
@@ -2469,6 +2770,24 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <b>Dom z wielkiej płyty albo budynek wielorodzinny z płyty:</b> przy oględzinach zerknij na narożniki i styki płyt od środka (zawilgocenie, pleśń, odspojone tapety) oraz na stan elewacji. Plamy w narożnikach przy zimnej ścianie zwykle znaczą mostek cieplny.
    <br><br><b>Termowizja</b> jest najtańsza zimą, gdy różnica temperatur wewnątrz i na zewnątrz jest duża. Cenę usługi sprawdź u lokalnych firm, tu jej nie podaję.`},
 
+ {id:'b_swiadectwo', src:'wlasne', mode:'man', q:'Czy jest świadectwo charakterystyki energetycznej i co pokazuje?', type:'select',
+  why:'Świadectwo podaje zapotrzebowanie budynku na energię w liczbach (EP, EK, EU), więc pozwala przeliczyć koszty ogrzewania, zamiast wierzyć opisowi „ciepły dom”. Sprzedający ma obowiązek przekazać je kupującemu przy akcie.',
+  opts:[['dobre','Jest, budynek oszczędny (EP orientacyjnie do 100 kWh/m² rocznie)'],['srednie','Jest, budynek przeciętny (EP orientacyjnie 100–200)'],['slabe','Jest, budynek energochłonny (EP orientacyjnie powyżej 200)'],['brak','Sprzedający nie ma świadectwa'],['?','Nie sprawdzone']],
+  task:`Sprawdź, czy ogłoszenie podaje dane ze świadectwa charakterystyki energetycznej.
+1. Otwórz ogłoszenie i poszukaj wskaźników EP, EK, EU (kWh/m² rocznie), klasy energetycznej i udziału odnawialnych źródeł energii.
+2. Jeśli ogłoszenie ich nie podaje, napisz to w notatce i nie wybieraj kodu: brak danych w ogłoszeniu to nie brak świadectwa.
+3. Jeśli podaje, przepisz wartości do notatki i wybierz kod według EP.`,
+  flag:v=>{
+    if(v==='slabe')return Y('Budynek energochłonny według świadectwa','Wysoki wskaźnik EP oznacza wysokie rachunki za ogrzewanie albo konieczność docieplenia i wymiany źródła ciepła. Poproś o rachunki z dwóch ostatnich sezonów grzewczych i porównaj je ze świadectwem.',0,0,'Świadectwo energetyczne pokazuje wysokie zapotrzebowanie budynku na energię, co oznacza wyższe koszty utrzymania albo nakłady na termomodernizację.');
+    if(v==='brak')return Y('Brak świadectwa energetycznego','Przy sprzedaży sprzedający ma obowiązek przekazać świadectwo kupującemu, a notariusz odnotowuje to w akcie. Brak dokumentu nie blokuje transakcji, ale zostajesz bez liczb o kosztach ogrzewania. Poproś o sporządzenie świadectwa przed umową przyrzeczoną.',0,0,'Sprzedający nie przedstawił świadectwa charakterystyki energetycznej, do którego przekazania jest zobowiązany.');
+    if(v==='dobre')return G('Świadectwo energetyczne: budynek oszczędny','');
+    if(v==='srednie')return G('Świadectwo energetyczne: budynek przeciętny','Porównaj z rachunkami za ogrzewanie.');
+    return null;},
+  help:`<b>Co odczytać ze świadectwa:</b>
+   <ul><li><b>EP</b> — energia pierwotna, główny wskaźnik porównawczy,</li><li><b>EK</b> — energia końcowa, czyli to, za co płacisz w rachunkach,</li><li><b>EU</b> — energia użytkowa, mówi o samej izolacji budynku,</li><li>udział odnawialnych źródeł energii i emisja CO₂.</li></ul>
+   Progi przy odpowiedziach są orientacyjne i nie pochodzą z przepisu. Dla porównania: wymagania dla nowych budynków są wyraźnie niższe niż 100 kWh/m² rocznie, a aktualne wartości znajdziesz w warunkach technicznych.
+   <br><br><b>Świadectwo a rzeczywistość:</b> dokument liczy się z projektu i parametrów przegród, nie z pomiaru. Zestaw je z rachunkami i z tym, co zobaczysz przy oględzinach (sekcja o ociepleniu wyżej).`},
+
  {id:'b_okna', src:'wlasne', mode:'field', q:'Jakie są okna — ile szyb i z czego?',
   why:'Nie pytaj, czy są szczelne, bo każdy sprzedający powie że tak. Zapytaj o typ, bo to fakt do sprawdzenia.',
   type:'select', opts:[['trzy','Trzyszybowe'],['dwa_nowe','Dwuszybowe, po 2005 r.'],['dwa_stare','Dwuszybowe, lata 90.'],
@@ -2544,6 +2863,16 @@ Jeśli nic nie znajdziesz, nie wybieraj kodu brak, tylko napisz w notatce, gdzie
    <br><br><b>Sprawdź świadectwo energetyczne</b> — sprzedający ma obowiązek je przekazać przy transakcji.
    Wskaźnik EP powyżej 200 kWh/(m²·rok) oznacza dom energochłonny.
    <br><br><b>Zapytaj o uchwałę antysmogową</b> w gminie.`},
+
+ {id:'b_kominek', src:'wlasne', mode:'field', q:'Czy w kominku albo piecu na drewno lub węgiel wolno palić według uchwały antysmogowej?',
+  type:'select', opts:[['nd','Nie ma kominka ani takiego pieca'],['tak','Tak, spełnia wymagania'],['nie','Nie, wymaga wymiany albo filtra'],['?','Nie sprawdzone']],
+  flag:v=>{
+    if(v==='nie')return Y('Kominek albo piec, w którym nie wolno palić','Bez wymiany albo filtra to tylko ozdoba. Wymagania i terminy określa uchwała antysmogowa województwa.',0,0,'Kominek albo piec nie spełnia wymagań uchwały antysmogowej, więc żeby w nim palić, trzeba go wymienić albo dołożyć filtr.');
+    if(v==='tak')return G('Kominek albo piec zgodny z uchwałą','');
+    if(v==='nd')return G('Bez kominka i pieca na paliwo stałe','');
+    return null;},
+  help:`<b>Gdzie sprawdzić:</b> rok, sprawność i klasa są na tabliczce znamionowej, w instrukcji albo w formularzu CEEB od kominiarza.
+   <br><br><b>Z czym porównać:</b> uchwała antysmogowa sejmiku województwa. Terminy zależą od daty uruchomienia i od gminy.`},
 
  {id:'b_ekspert', src:'wlasne', mode:'man', q:'Czy planujesz inspekcję techniczną przez niezależnego eksperta?',
   type:'yn', opts:YN,
@@ -2834,17 +3163,19 @@ Widoczny wjazd bez informacji o uzgodnieniu to kod istnieje, wjazd przez przepus
    przechylone słupy i ogrodzenia, ukośne pęknięcia w ścianach budynku, klinujące się drzwi i okna.`},
 
  {id:'s_natura', typ:'dom', core:true, src:'raport', mode:'semi', q:'Czy nieruchomość leży w formie ochrony przyrody?',
-  type:'select', opts:[['nie','Nie'],['natura','Natura 2000'],['park','Park krajobrazowy'],['obszar','Obszar chronionego krajobrazu'],['rezerwat','Rezerwat / park narodowy / otulina'],['?','Nie sprawdzone']],
+  type:'select', opts:[['nie','Nie'],['natura','Natura 2000'],['park','Park krajobrazowy'],['obszar','Obszar chronionego krajobrazu'],['otulina','Otulina parku krajobrazowego'],['rezerwat','Rezerwat albo park narodowy, także jego otulina'],['?','Nie sprawdzone']],
   task:`Sprawdź, czy nieruchomość leży w obszarze objętym ochroną przyrody.
 1. Otwórz Geoserwis GDOŚ: geoserwis.gdos.gov.pl/mapy
 2. Znajdź lokalizację po adresie albo współrzędnych.
 3. Włącz warstwy: Natura 2000 (obszary ptasie i siedliskowe), parki krajobrazowe, obszary chronionego krajobrazu, rezerwaty, parki narodowe wraz z otulinami.
-4. Podaj nazwę obszaru, jeśli działka w którymś leży.`,
+4. Podaj nazwę obszaru, jeśli działka w którymś leży.
+5. Otulina parku krajobrazowego to osobny kod, dużo łagodniejszy niż rezerwat. Nie wybieraj kodu rezerwat tylko dlatego, że w nazwie jest słowo otulina.`,
   manual:`<b>Regionalna Dyrekcja Ochrony Środowiska (RDOŚ)</b> właściwa dla województwa — zapytaj telefonicznie albo wnioskiem, czy działka leży w formie ochrony przyrody i jakie obowiązują tam zakazy.
    <br><br><b>Urząd gminy</b> prowadzi rejestr form ochrony ustanowionych lokalnie: użytki ekologiczne, pomniki przyrody, zespoły przyrodniczo-krajobrazowe. Tych często nie ma w geoserwisie.
    <br><br><b>Przeczytaj akt powołujący</b> — uchwałę sejmiku albo rozporządzenie. Konkretne zakazy są tam, nie w opisach ogólnych.`,
   flag:v=>{
     if(v==='rezerwat')return R('Rezerwat lub park narodowy','Najostrzejszy reżim ochronny. Zabudowa i przekształcanie terenu są mocno ograniczone albo wykluczone.',0,0,'Położenie w obszarze o najwyższym reżimie ochrony przyrody.');
+    if(v==='otulina')return Y('Otulina parku krajobrazowego','To pas ochronny wokół parku, a nie sam park. Ustawowe zakazy z art. 17 ustawy o ochronie przyrody dotyczą parku. Zasady dla otuliny, na przykład odległość nowej zabudowy od lasu, trafiają do dokumentów planistycznych gminy i liczą się przy rozbudowie.',0,0,null);
     if(v==='natura')return Y('Obszar Natura 2000','Przedsięwzięcia mogące znacząco oddziaływać na obszar wymagają oceny oddziaływania na środowisko. Dla domu jednorodzinnego zwykle wystarcza standardowa procedura, ale rozbudowa czy wycinka drzew bywają utrudnione i wymagają uzgodnienia z RDOŚ.',3000,25000,'Położenie w obszarze Natura 2000 — dodatkowe uzgodnienia środowiskowe.');
     if(v==='park')return Y('Park krajobrazowy','Uchwała powołująca park zawiera zakazy, które potrafią zaskoczyć: ograniczenia wysokości i formy budynków, zakaz zmiany stosunków wodnych, ograniczenia w wycince.',2000,20000,'Ograniczenia wynikające z ochrony parku krajobrazowego.');
     if(v==='obszar')return Y('Obszar chronionego krajobrazu','Najłagodniejsza forma ochrony. Zwykle ograniczenia dotyczą formy architektonicznej i odległości od wód.',0,8000,null);
@@ -2885,7 +3216,69 @@ Widoczny wjazd bez informacji o uzgodnieniu to kod istnieje, wjazd przez przepus
   help:`Sprawdź dane z najbliższej stacji pomiarowej (GIOŚ) oraz mapy z czujników społecznościowych.
    Popatrz na dane <b>ze stycznia</b>, nie z lipca.
    <br><br><b>W terenie:</b> policz kominy dymiące w okolicy podczas zimowych oględzin. Jeśli oglądasz latem,
-   rozejrzyj się za składami węgla przy domach i zapytaj sąsiadów.`}
+   rozejrzyj się za składami węgla przy domach i zapytaj sąsiadów.`},
+
+ {id:'s_halas_mapa', src:'raport', mode:'semi', q:'Jaki poziom hałasu pokazują strategiczne mapy akustyczne?',
+  why:'Mapy akustyczne podają modelowany, długookresowy poziom hałasu od dróg, kolei, lotnisk i przemysłu. To liczba niezależna od pory twojej wizyty, więc dobrze uzupełnia słuchanie okolicy na miejscu.',
+  type:'select', opts:[['brak','Poza zasięgiem map albo poniżej 55 dB w ciągu doby'],['umiark','55–59 dB w ciągu doby (wskaźnik LDWN)'],['podwyz','60–64 dB w ciągu doby (wskaźnik LDWN)'],['wysoki','65 dB i więcej w ciągu doby (wskaźnik LDWN)'],['?','Nie sprawdzone']],
+  task:`Sprawdź modelowany poziom hałasu w punkcie nieruchomości na strategicznych mapach hałasu.
+1. Użyj usługi map akustycznych z listy źródeł (geoserver iip.ekoportal.gov.pl, warstwy aglomeracji i głównych dróg, linii kolejowych, lotnisk; wskaźniki LDWN i LN).
+2. Odczytaj przedział decybeli (pola db_low i db_high) osobno dla hałasu drogowego, kolejowego, lotniczego i przemysłowego, dla całej doby (LDWN, w usłudze Lden) i dla nocy (LN, w usłudze Lnight).
+3. Jeśli miasto ma nowszą mapę akustyczną na swoim geoportalu, sprawdź ją i podaj rok opracowania. Dane w usłudze krajowej pochodzą z rundy 2017.
+4. Kod wybierz według najwyższego przedziału LDWN z dowolnego źródła. Gdy usługa nie zwraca nic, wybierz kod brak i napisz w notatce, czy punkt leży w aglomeracji objętej mapą: poza dużymi miastami i głównymi trasami map nie ma, więc brak pasma nie oznacza ciszy.`,
+  manual:`<b>Geoportal miasta</b> — miasta powyżej 100 tys. mieszkańców publikują własną mapę akustyczną, zwykle nowszą niż dane krajowe.
+   <br><br><b>Zarządca drogi albo linii kolejowej</b> — GDDKiA i PKP PLK publikują mapy dla swoich odcinków o dużym ruchu.
+   <br><br><b>Wydział ochrony środowiska urzędu miasta albo starostwa</b> — udostępni mapę i program ochrony przed hałasem, jeśli teren jest nim objęty.`,
+  flag:v=>{
+    if(v==='wysoki')return Y('Wysoki hałas według map akustycznych','Model pokazuje 65 dB i więcej w ciągu doby. Przy takim poziomie rozmowa w ogrodzie i spanie przy otwartym oknie bywają uciążliwe. Sprawdź wskaźnik nocny, ustawienie sypialni względem źródła hałasu i klasę akustyczną okien. Dopuszczalne poziomy dla zabudowy mieszkaniowej określa rozporządzenie, a przekroczenie jest argumentem cenowym.',0,0,'Strategiczna mapa hałasu pokazuje dla tej lokalizacji wysoki długookresowy poziom hałasu.');
+    if(v==='podwyz')return Y('Podwyższony hałas według map akustycznych','Model pokazuje 60–64 dB w ciągu doby. To poziom odczuwalny na zewnątrz i przy otwartych oknach. Sprawdź wskaźnik nocny i posłuchaj okolicy w godzinach szczytu.',0,0,'Strategiczna mapa hałasu pokazuje dla tej lokalizacji podwyższony długookresowy poziom hałasu.');
+    if(v==='umiark')return G('Hałas umiarkowany według map akustycznych','Model pokazuje 55–59 dB w ciągu doby.');
+    if(v==='brak')return G('Brak pasma hałasu na mapach akustycznych','Mapy obejmują duże miasta oraz główne drogi, linie kolejowe i lotniska. Poza nimi brak pasma nie oznacza ciszy.');
+    return null;},
+  help:`<b>Jak czytać mapę akustyczną:</b> wartości są modelem długookresowym na wysokości 4 m, nie pomiarem przy twoim oknie.
+   <b>LDWN</b> to wskaźnik dla całej doby, <b>LN</b> dla nocy (22–6). Dane krajowe pochodzą z rundy 2017, nowsze bywają na geoportalach miast.
+   <br><br><b>Na miejscu:</b> mapa nie zastąpi wizyty o różnych porach (pytanie w sekcji Sąsiedztwo). Hałas z baru, boiska, szczekających psów
+   albo warsztatu sąsiada nie jest na niej zaznaczony.`},
+
+ {id:'s_zaklady', src:'raport', mode:'semi', q:'Czy w promieniu 2 km są zakłady przemysłowe z rejestrów środowiskowych?',
+  why:'Rejestr uwolnień i transferu zanieczyszczeń (PRTR) oraz rejestr zakładów zwiększonego i dużego ryzyka poważnej awarii pokazują instalacje, które zgłaszają emisje albo przechowują substancje niebezpieczne. Sam wpis nie dowodzi uciążliwości, ale mówi, o co zapytać sąsiadów.',
+  type:'select', opts:[['nie','Brak zakładów z rejestrów w promieniu 2 km'],['prtr','Jest zakład w rejestrze uwolnień zanieczyszczeń (PRTR)'],['awaria','Jest zakład zwiększonego albo dużego ryzyka poważnej awarii'],['?','Nie sprawdzone']],
+  task:`Sprawdź, czy w promieniu 2 km od nieruchomości są zakłady przemysłowe z rejestrów środowiskowych.
+1. Rejestr PRTR: prtr.gios.gov.pl (wyszukiwarka zakładów, mapa). Podaj nazwę zakładu, rodzaj działalności i odległość od nieruchomości.
+2. Rejestr zakładów zwiększonego i dużego ryzyka poważnej awarii przemysłowej prowadzi Główny Inspektorat Ochrony Środowiska; wykazy publikują też komendy wojewódzkie Państwowej Straży Pożarnej. Sprawdź gminę i gminy sąsiednie.
+3. Uzupełnij obrazem z OpenStreetMap (Overpass z listy źródeł): tereny przemysłowe, oczyszczalnie, składowiska i spalarnie w promieniu 2 km.
+4. Kod awaria ma pierwszeństwo przed prtr. Kod nie wybierz tylko wtedy, gdy oba rejestry udało się otworzyć i nic nie pokazały. Gdy rejestr nie odpowiada, napisz to w notatce i nie wybieraj kodu.`,
+  manual:`<b>Wojewódzki inspektorat ochrony środowiska</b> — udostępni informacje o kontrolach i decyzjach dotyczących konkretnego zakładu.
+   <br><br><b>Starostwo albo urząd marszałkowski</b> — wydaje pozwolenia zintegrowane i pozwolenia na emisję; ich treść jest informacją publiczną.
+   <br><br><b>Sąsiedzi</b> — o zapachach, pyle i ruchu ciężarówek wiedzą więcej niż rejestr.`,
+  flag:v=>{
+    if(v==='awaria')return Y('Zakład ryzyka poważnej awarii w promieniu 2 km','W okolicy działa zakład, który przechowuje substancje niebezpieczne w ilościach kwalifikujących go do rejestru. Sprawdź, czy gmina wyznaczyła wokół niego ograniczenia w planie miejscowym i czy działka leży w zasięgu zewnętrznego planu operacyjno-ratowniczego.',0,0,'W promieniu 2 km od nieruchomości działa zakład zwiększonego albo dużego ryzyka poważnej awarii przemysłowej.');
+    if(v==='prtr')return Y('Zakład z rejestru PRTR w promieniu 2 km','Sam wpis w rejestrze nie dowodzi uciążliwości. Ustal rodzaj działalności, kierunek przeważających wiatrów względem zakładu i zapytaj sąsiadów o zapachy, pył i ruch ciężarówek.',0,0,'W promieniu 2 km od nieruchomości działa zakład zgłaszający uwolnienia zanieczyszczeń do rejestru PRTR.');
+    if(v==='nie')return G('Brak zakładów z rejestrów środowiskowych w promieniu 2 km','');
+    return null;},
+  help:`<b>Gdzie sprawdzić:</b> rejestr PRTR (prtr.gios.gov.pl) i wykaz zakładów zwiększonego i dużego ryzyka poważnej awarii.
+   Rejestry obejmują większe instalacje. Mała lakiernia, tartak albo ferma mogą w nich nie figurować, a dawać więcej uciążliwości,
+   dlatego zestaw wynik ze skanem okolicy w sekcji Sąsiedztwo i z własnym spacerem.`},
+
+ {id:'s_gornictwo', src:'raport', mode:'semi', q:'Czy nieruchomość leży na terenie górniczym?',
+  why:'Na terenie górniczym grunt może osiadać, a budynki pękać. Za szkody odpowiada przedsiębiorca górniczy, ale dochodzenie naprawy trwa, a część banków i ubezpieczycieli patrzy na takie lokalizacje ostrożniej.',
+  type:'select', opts:[['nie','Poza terenami górniczymi, także dawnymi'],['czynny','W granicach czynnego terenu górniczego'],['dawny','W granicach dawnego (zniesionego) terenu górniczego'],['?','Nie sprawdzone']],
+  task:`Sprawdź, czy nieruchomość leży w granicach terenu górniczego.
+1. Użyj usługi MIDAS Państwowego Instytutu Geologicznego z listy źródeł (warstwy: obszary górnicze, tereny górnicze oraz ich wersje archiwalne).
+2. Podaj nazwę terenu górniczego, kopalinę i organ nadzoru górniczego, jeśli usługa je zwraca.
+3. Samo złoże kopaliny pod działką (warstwa złóż udokumentowanych) nie jest terenem górniczym: odnotuj je w notatce, ale kodu czynny ani dawny z tego powodu nie wybieraj.
+4. Pusty wynik w czterech warstwach terenów i obszarów górniczych oznacza kod nie.`,
+  manual:`<b>Okręgowy urząd górniczy</b> — poda kategorię terenu górniczego i informację o prowadzonej oraz planowanej eksploatacji pod działką.
+   <br><br><b>Przedsiębiorca górniczy (kopalnia)</b> — na wniosek właściciela wydaje informację o przewidywanych wpływach eksploatacji na powierzchnię; poproś sprzedającego o jej okazanie.
+   <br><br><b>Plan miejscowy</b> — tereny górnicze i wymagane zabezpieczenia budynków są w nim opisane.`,
+  flag:v=>{
+    if(v==='czynny')return Y('Czynny teren górniczy','Eksploatacja pod działką albo w pobliżu może powodować osiadanie gruntu i uszkodzenia budynku. Ustal kategorię terenu górniczego, sprawdź, czy budynek ma zabezpieczenia konstrukcyjne, i obejrzyj ściany pod kątem pęknięć. Zapytaj sprzedającego o zgłaszane szkody górnicze i zawarte ugody: roszczenia o naprawę szkód przysługują właścicielowi, więc ważne jest, co już zostało rozliczone.',0,0,'Nieruchomość leży w granicach czynnego terenu górniczego, co wiąże się z ryzykiem szkód górniczych.');
+    if(v==='dawny')return Y('Dawny teren górniczy','Po zakończonej eksploatacji, zwłaszcza płytkiej, zdarzają się zapadliska i deformacje terenu. Zapytaj w okręgowym urzędzie górniczym o głębokość dawnej eksploatacji pod działką.',0,0,'Nieruchomość leży na dawnym terenie górniczym, gdzie możliwe są deformacje powierzchni.');
+    if(v==='nie')return G('Poza terenami górniczymi','');
+    return null;},
+  help:`<b>Gdzie sprawdzić:</b> baza MIDAS Państwowego Instytutu Geologicznego (geoportal.pgi.gov.pl) pokazuje obszary i tereny górnicze, czynne i archiwalne.
+   <br><br><b>W terenie:</b> pęknięcia ścian biegnące ukośnie, nierówne posadzki, klamry i ściągi na budynkach w okolicy, pochylone ogrodzenia.
+   Na Śląsku i w innych zagłębiach zapytaj sąsiadów wprost o szkody górnicze.`}
 ]},
 
 /* ---------------- M8 SĄSIEDZTWO ---------------- */
@@ -2956,7 +3349,7 @@ Widoczny wjazd bez informacji o uzgodnieniu to kod istnieje, wjazd przez przepus
   manual:`<b>Zarząd dróg wojewódzkich</b> właściwy dla województwa — sprawdź stronę i aktualności, jeśli droga łączy dwie drogi wojewódzkie albo omija miasto powiatowe, to zwykle jego inwestycja, nie GDDKiA.
    <br><br><b>Powiatowy zarząd dróg</b> — dla dróg powiatowych, mniejsza skala, ale ten sam mechanizm.
    <br><br><b>Urząd gminy / miasta, zakładka „Aktualności"</b> — lokalne władze ogłaszają etapy budowy, harmonogram i przetargi zwykle wcześniej i bardziej szczegółowo niż ogólnopolskie mapy inwestycyjne.`,
-  flag:v=>v==='tak'?Y('Planowane inwestycje w okolicy','Nowa droga szybkiego ruchu, obwodnica, linia kolejowa albo farma fotowoltaiczna zmieniają charakter miejsca. Bywa to plus (lepszy dojazd, mniej ruchu tranzytowego na starych drogach) i minus (nowe źródło hałasu bliżej domu, kilkanaście miesięcy uciążliwości budowy, wywłaszczenia). Ustal dokładny przebieg trasy względem działki, etap procedury i planowany termin, sam kierunek inwestycji nie mówi jeszcze, czy wyjdzie na plus czy na minus.',0,0,'Planowane inwestycje infrastrukturalne mogące wpłynąć na charakter otoczenia — przebieg trasy względem działki do potwierdzenia.'):(v==='nie'?G('Brak znanych planów inwestycyjnych',''):null),
+  flag:v=>v==='tak'?Y('Planowane inwestycje w okolicy','Nowa droga szybkiego ruchu, obwodnica, linia kolejowa albo farma fotowoltaiczna zmieniają charakter miejsca. Kanalizacja, chodnik czy oświetlenie działają odwrotnie i zwykle pomagają. Bywa to plus (lepszy dojazd, mniej ruchu tranzytowego na starych drogach) i minus (nowe źródło hałasu bliżej domu, kilkanaście miesięcy uciążliwości budowy, wywłaszczenia). Ustal dokładny przebieg trasy względem działki, etap procedury i planowany termin, sam kierunek inwestycji nie mówi jeszcze, czy wyjdzie na plus czy na minus.',0,0,'Planowane inwestycje infrastrukturalne mogące wpłynąć na charakter otoczenia — przebieg trasy względem działki do potwierdzenia.'):(v==='nie'?G('Brak znanych planów inwestycyjnych',''):null),
   help:`<b>Gdzie sprawdzić, w tej kolejności:</b>
    <ol><li><b>Plany GDDKiA</b> — mapa inwestycji drogowych, ale tylko drogi krajowe.</li>
    <li><b>Zarząd dróg wojewódzkich</b> dla twojego województwa — obwodnice łączące drogi wojewódzkie są jego inwestycją, nie GDDKiA, i nie znajdziesz ich na mapie krajowej.</li>
@@ -2966,7 +3359,24 @@ Widoczny wjazd bez informacji o uzgodnieniu to kod istnieje, wjazd przez przepus
    <li><b>BIP gminy i starostwa</b> — obwieszczenia o decyzjach środowiskowych i lokalizacyjnych.</li>
    <li><b>Zapytaj sąsiadów</b> — o planowanych inwestycjach mieszkańcy wiedzą wcześniej niż mapy.</li></ol>
    <b>Jeśli trasa faktycznie powstaje w pobliżu:</b> ustal na mapie przebiegu, po której stronie działki biegnie i w jakiej odległości, zanim ocenisz to jako plus albo minus. Nowa obwodnica bywa ulgą (ruch znika ze starej drogi) albo nowym źródłem hałasu (wiadukt czy węzeł blisko domu) w zależności właśnie od tego.
-   <br><br><b>Szczególnie sprawdź:</b> plany budowy farm fotowoltaicznych i wiatrowych, ferm, masztów i punktów zbiórki odpadów.`}
+   <br><br><b>Szczególnie sprawdź:</b> plany budowy farm fotowoltaicznych i wiatrowych, ferm, masztów i punktów zbiórki odpadów.`},
+
+ {id:'n_pozwolenia', src:'raport', mode:'semi', q:'Czy w najbliższym sąsiedztwie wydano pozwolenia na budowę, które zmienią otoczenie?',
+  why:'Plan miejscowy mówi, co wolno zbudować. Rejestr wniosków, decyzji i zgłoszeń nadzoru budowlanego mówi, co już jest w toku: blok za płotem, hala albo rozbudowa sąsiada pojawiają się tam, zanim wjedzie koparka.',
+  type:'select', opts:[['nie','Brak spraw albo same drobne: domy jednorodzinne, przyłącza, rozbudowy'],['duze','Większa inwestycja w sąsiedztwie: budynek wielorodzinny, usługi, produkcja, droga'],['?','Nie sprawdzone']],
+  task:`Sprawdź w rejestrze nadzoru budowlanego, co buduje się albo ma być budowane w sąsiedztwie.
+1. Otwórz wyszukiwarkę publiczną RWDZ GUNB: wyszukiwarka.gunb.gov.pl (rejestr wniosków, decyzji i zgłoszeń w sprawach budowlanych).
+2. Wyszukaj sprawy z ostatnich trzech lat dla miejscowości i ulicy nieruchomości oraz ulic sąsiednich, a jeśli wyszukiwarka pozwala, dla obrębu i numerów sąsiednich działek.
+3. Dla każdej sprawy istotnej dla otoczenia podaj: rodzaj i nazwę zamierzenia, numer działki, datę wniosku i decyzji, status oraz odległość od nieruchomości (w przybliżeniu).
+4. Kod duze wybierz, gdy w promieniu około 500 m jest sprawa, która zmienia charakter sąsiedztwa. Gdy wyszukiwarka nie daje się przeszukać po lokalizacji, napisz to w notatce i nie wybieraj kodu.`,
+  manual:`<b>Starostwo powiatowe, wydział architektury i budownictwa</b> — wydaje pozwolenia na budowę i przyjmuje zgłoszenia; informacja o wydanych decyzjach jest publiczna.
+   <br><br><b>BIP starostwa i gminy</b> — obwieszczenia o wszczęciu postępowań, decyzjach środowiskowych i warunkach zabudowy dla sąsiednich działek.
+   <br><br><b>Tablice informacyjne budów w okolicy</b> — podają inwestora, numer pozwolenia i rodzaj obiektu.`,
+  flag:v=>v==='duze'?Y('Większa inwestycja budowlana w sąsiedztwie','W pobliżu jest sprawa budowlana, która zmieni otoczenie: więcej ruchu, zabudowany widok, cień albo kilkanaście miesięcy budowy. Ustal dokładne położenie względem działki, wysokość obiektu i etap sprawy. Jeśli decyzja nie jest ostateczna, właściciel nieruchomości w obszarze oddziaływania bywa stroną postępowania.',0,0,'W sąsiedztwie nieruchomości toczy się albo zakończyła sprawa o pozwolenie na budowę większej inwestycji, która zmieni charakter otoczenia.'):(v==='nie'?G('Brak większych spraw budowlanych w sąsiedztwie',''):null),
+  help:`<b>Gdzie sprawdzić:</b> wyszukiwarka publiczna RWDZ Głównego Urzędu Nadzoru Budowlanego (wyszukiwarka.gunb.gov.pl) obejmuje wnioski
+   o pozwolenie na budowę, decyzje i zgłoszenia z całej Polski. Szukaj po miejscowości, ulicy albo numerze działki.
+   <br><br><b>Uwaga:</b> rejestr nie pokaże warunków zabudowy ani inwestycji, dla których nikt jeszcze nie złożył wniosku.
+   Te sprawdzisz w planie miejscowym sąsiednich działek i w BIP gminy (pytania wyżej).`}
 ]},
 
 /* ---------------- M9 CENA ---------------- */
@@ -3366,7 +3776,7 @@ function viewModule(m){
   /* karta nasłonecznienia liczy się lokalnie i nic nie kosztuje, więc jest w obu trybach,
      choć samo pytanie g_slonce dochodzi dopiero w pełnym audycie */
   if(m.id==='m1')h+=sunCard();
-  if(m.id==='m9')h+=rcnCard();
+  if(m.id==='m9')h+=rcnCard()+(S.tryb==='pelny'?kosztyCard():'');
   if(m.auto==='poi')h+=poiCard();
   h+='<div class="card">';
   cs.forEach((c,i)=>{h+=renderCheck(c,i+1);});
@@ -3398,11 +3808,12 @@ function renderCheck(c,n){
   } else if(c.type==='text'){
     body=`<input type="text" value="${esc(v||'')}" placeholder="${esc(c.ph||'')}" oninput="setQuiet('${c.id}',this.value)">`;
   }
-  const f=(c.flag&&v&&v!=='?')?c.flag(v):null;
+  const f0=(c.flag&&v&&v!=='?')?c.flag(v):null, f=f0?ocena({...f0,cid:c.id,kod:v}):null;
   let fl='';
   if(f){
     const ico=f.lv==='red'?'●':f.lv==='yellow'?'▲':'✓';
-    const cost=(f.cmin||f.cmax)?`<div class="cost">Szacowany koszt: ${f.cmin?zl(f.cmin)+' – ':'do '}${zl(f.cmax)}</div>`:'';
+    const cost=(f.cmin||f.cmax)?`<div class="cost">Szacowany koszt: ${f.cmin?zl(f.cmin)+' – ':'do '}${zl(f.cmax)}. Typowe widełki, nie wycena tego domu.</div>`
+      :f.pmax&&f.r==='spr'?`<div class="cost">Dziś 0 zł. Gdyby się potwierdziło, typowo ${widelki(f.pmin,f.pmax)}.</div>`:'';
     fl=`<div class="fl ${f.lv}"><span class="ico">${ico}</span><div><b>${esc(f.t)}</b>${f.w?esc(f.w).replace(/&lt;b&gt;/g,'<b>').replace(/&lt;\/b&gt;/g,'</b>').replace(/&lt;i&gt;/g,'<i>').replace(/&lt;\/i&gt;/g,'</i>'):''}${cost}</div></div>`;
   }
   const nt=S.n[c.id]||'';
@@ -3858,7 +4269,7 @@ function startJak(){
       Zestawienie obu zakresów znajdziesz w Raporcie.
       <br><br><b>Research w Claude Code:</b> przycisk „Zleć” otwiera nową rozmowę w zakładce Code ze zleceniem w środku. Rozmowa
       uruchamia podagentów, którzy czytają ogłoszenie i rejestry (ULDK, ewidencja, plany, GDOŚ, osuwiska, a przez przeglądarkę
-      powódź i ceny), i zapisuje wyniki w pliku dane/wyniki-widok.js obok tej strony. Po odświeżeniu strona wczytuje je sama.
+      powódź i ceny), i zapisuje wyniki w pliku dane/wyniki-widok.js obok tej strony. Otwarta strona wczytuje je sama w ciągu pół minuty, bez odświeżania.
       Działa z pliku otwartego z dysku, bo tylko wtedy strona wie, gdzie leży projekt.
       <br><br><b>Kolejność, którą polecam:</b> najpierw Księga i Plan zdalnie, bo tam siedzą wady, przez które nie warto nawet jechać.
       <br><br>Dane zapisują się w przeglądarce automatycznie. Przyciskiem „Zapisz” wyeksportujesz plik, żeby przenieść audyt
@@ -4832,6 +5243,7 @@ function przyjmijModel(wyn){
     Tak odpowiada serwer GUGiK tam, gdzie nowsza wersja modelu (układ EVRF2007) nie obejmuje terenu. Nie wczytałem go,
     bo dałby działkę bez żadnego cienia. Pobierz ten sam wycinek w starszej wersji (układ Kronsztadt 86) i wczytaj go zamiast tamtego.
     Pamiętaj, że starsza wersja może nie mieć budynków i drzew z ostatnich lat.${linkiZapasowe()}</div>`;render();return;}
+  delete S.modelBez;
   const ts=new Date().toISOString();
   const pak=g=>({nc:g.nc,nr:g.nr,cs:g.cs,x0:g.x0,y0:g.y0,h:doB64(g.v),ts});
   let jest={nmpt:0,nmt:0};
@@ -4846,7 +5258,7 @@ function przyjmijModel(wyn){
     :`<div class="msg info">Wczytano model terenu (NMT). Do cieni potrzebny jest jeszcze model pokrycia terenu (NMPT), z oczkiem 0,5 m.</div>`;
   render();
 }
-function usunModel(){delete S.nmpt;delete S.nmt;NMPT_MEM=null;SUNMSG='';if(S.sun)S.sun.punkt=null;save();render();}
+function usunModel(){S.modelBez=(S.parcel&&S.parcel.id)||'';delete S.nmpt;delete S.nmt;NMPT_MEM=null;SUNMSG='';if(S.sun)S.sun.punkt=null;save();render();}
 
 /* ---------- cień, horyzont, godziny słońca ---------- */
 /* 1 = cień, 0 = słońce; liczę dla wskazanych komórek albo dla całej siatki */
@@ -5155,7 +5567,10 @@ function modelBlok(){
     <div class="mhd">Włącz cienie od sąsiednich budynków i drzew</div>
     <p>Dokładniejsza wersja tej karty: mapa cieni z suwakiem godziny, godziny słońca na działce i diagram horyzontu
       dla wybranego miejsca, np. tarasu. Liczę je z modelu pokrycia terenu GUGiK (NMPT), czyli wysokości dachów i koron drzew
-      co 0,5 m, także na działkach obok. Strona nie może pobrać tych danych sama, więc wystarczą dwa kliknięcia:</p>
+      co 0,5 m, także na działkach obok.</p>
+    ${pliki()&&S.parcel&&S.parcel.id?`<p><b>Model pobiera się sam razem z researchem w Claude Code i sam się tu wczytuje.</b> Jeśli chcesz go bez researchu:</p>
+    <div class="row"><button class="btn" onclick="zlecModel()">Pobierz model przez Claude Code</button></div>
+    <p style="margin-top:12px">Droga zapasowa, gdyby to nie zadziałało:</p>`:'<p>Potrzebny jest numer działki albo dwa kliknięcia:</p>'}
     <div class="mkroki">
       <div class="mkrok"><span class="nr">1</span><div><b>Pobierz wycinek ${o.bok} × ${o.bok} m wokół działki.</b>
         Serwer odpowiada po kilku sekundach, a przeglądarka zapisuje plik <span class="mono">result.asc</span>.
@@ -5440,7 +5855,9 @@ function negRows(){
     rows.push({key:'f:'+f.cid, typ:'wada', lv:f.lv, mid:f.mid, mname:f.mname,
       tytul:f.t, opis:String(f.w).replace(/<[^>]+>/g,''),
       arg:f.arg||f.t, sugestia:f.cmin||0, max:f.cmax||0,
-      skad:f.cmin?'dolna granica widełek z audytu':''});
+      skad:f.cmin?'dolna granica typowych widełek programu, nie wycena tego domu'
+        :f.r==='spr'?'Jeszcze niepotwierdzone, więc nie wchodzi do ceny.'+(f.pmax?' Gdyby się potwierdziło, typowo '+widelki(f.pmin,f.pmax)+'.':'')+(f.kr?' '+f.kr:'')
+        :f.r==='info'?'Słaby argument: '+(f.dl||'to cecha, nie wada.'):f.kr||''});
   });
   Object.keys(S.n).filter(k=>S.n[k]&&S.n[k].trim()).forEach(k=>{
     const c=allChecks().find(x=>x.id===k); if(!c)return;
@@ -5850,6 +6267,128 @@ function viewNeg(){
 /* Raport screeningowy: krótki, na jeden ekran. Zielone światło albo czerwone
    flagi, jedno zdanie o cenie, lista rzeczy do dopytania. W pełnym audycie
    dostępny jako podgląd werdyktu, na którym zapadła decyzja o poszerzeniu. */
+/* ---------- koszty zakupu (od 4.4) ----------
+   Suma tego, co trzeba mieć poza ceną. Program liczy sam tylko PCC z wybranego scenariusza.
+   Notariusza, sąd, pośrednika, kredyt i remont wpisujesz sam: stawki taksy zmieniły się 5.11.2026
+   (Dz.U. 2026 poz. 1370) i nie zostały tu zweryfikowane, więc narzędzie ich nie podpowiada. */
+const PCC_OPC=[['2','Rynek wtórny: podatek 2%',0.02],
+  ['zw','Zwolnienie przy zakupie pierwszego mieszkania albo domu, po potwierdzeniu warunków',0],
+  ['vat','Zakup z VAT w cenie (zwykle od dewelopera): bez PCC',0],
+  ['6','Stawka 6%: przypadek szczególny przy zakupie wielu lokali w jednej inwestycji',0.06]];
+const KOSZTY_POLA=[['notariusz','Notariusz z wypisami (zł)'],['sad','Opłaty sądowe za wpisy w księdze (zł)'],
+  ['posrednik','Prowizja pośrednika (zł)'],['finans','Kredyt: prowizja, wycena, ubezpieczenia (zł)'],['remont','Remont i wyposażenie, twój budżet (zł)']];
+function kosztyInit(){
+  if(!S.koszty||typeof S.koszty!=='object')S.koszty={};
+  if(!PCC_OPC.some(x=>x[0]===S.koszty.pcc))S.koszty.pcc='2';
+  return S.koszty;
+}
+function kosztyLicz(){
+  const k=kosztyInit(), cena=+S.meta.cena||0, n=v=>parseInt(String(v==null?'':v).replace(/\D/g,''),10)||0;
+  const o=PCC_OPC.find(x=>x[0]===k.pcc);
+  const poz=[['Cena ofertowa',cena],['Podatek PCC',Math.round(cena*o[2]),o[1]]]
+    .concat(KOSZTY_POLA.map(x=>[x[1].replace(/ \(zł\)$/,''),n(k[x[0]])]));
+  return {poz, cena, suma:poz.reduce((s,x)=>s+x[1],0), poza:poz.slice(1).reduce((s,x)=>s+x[1],0),
+    puste:KOSZTY_POLA.filter(x=>!String(k[x[0]]==null?'':k[x[0]]).trim()).map(x=>x[1].replace(/ \(zł\)$/,''))};
+}
+function kosztySumaHtml(){
+  const r=kosztyLicz();
+  if(!r.cena)return 'Wpisz cenę ofertową w danych oferty na karcie Start, a policzę sumę.';
+  return `<b>${fmt(r.suma)} zł</b> razem, z czego ${fmt(r.poza)} zł poza ceną`
+    +(r.cena?' ('+(r.poza/r.cena*100).toFixed(1).replace('.',',')+'% ceny)':'')+'.'
+    +(r.puste.length?' Bez kwoty: '+esc(r.puste.join('; ').toLowerCase())+'.':'');
+}
+function koszt(k,v){
+  kosztyInit()[k]=v;save();
+  const e=document.getElementById('kosztySuma');if(e)e.innerHTML=kosztySumaHtml();
+}
+const KOSZTY_UWAGA='Szacunek, nie porada podatkowa. Podstawą PCC jest wartość rynkowa, która nie musi równać się cenie z ogłoszenia. '
+  +'Warunki zwolnienia z PCC potwierdź u notariusza. Maksymalne stawki taksy notarialnej zmieniły się 5 listopada 2026 r. '
+  +'(Dz.U. 2026 poz. 1370), a notariusz może wziąć mniej: poproś o wycenę całej czynności z wypisami, zanim wybierzesz kancelarię.';
+function kosztyCard(){
+  const k=kosztyInit();
+  return `<div class="card"><h3 style="margin-top:0">Koszty zakupu</h3>
+    <p class="lead">Ile trzeba mieć poza ceną. Podatek liczy się sam z wybranego scenariusza, pozostałe kwoty wpisujesz ty,
+      najlepiej po rozmowie z notariuszem i doradcą kredytowym.</p>
+    <label class="f"><span>Podatek od czynności cywilnoprawnych (PCC)</span>
+      <select onchange="koszt('pcc',this.value)">${PCC_OPC.map(o=>`<option value="${o[0]}"${k.pcc===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin-top:9px">
+      ${KOSZTY_POLA.map(x=>`<label class="f"><span>${esc(x[1])}</span>
+        <input type="number" min="0" value="${esc(k[x[0]]==null?'':k[x[0]])}" oninput="koszt('${x[0]}',this.value)"></label>`).join('')}
+    </div>
+    <p class="lead" id="kosztySuma" style="margin:11px 0 0">${kosztySumaHtml()}</p>
+    <p class="lead" style="margin:7px 0 0;font-size:12px">${esc(KOSZTY_UWAGA)}</p></div>`;
+}
+function kosztyRaport(){
+  const r=kosztyLicz();
+  if(!r.cena)return '';
+  return `<table><tr><th>Pozycja</th><th>Kwota</th><th>Komentarz</th></tr>
+    ${r.poz.map(x=>`<tr><td>${esc(x[0])}</td><td class="n">${x[1]?fmt(x[1])+' zł':'—'}</td><td>${esc(x[2]||'')}</td></tr>`).join('')}
+    <tr><td><b>Razem</b></td><td class="n"><b>${fmt(r.suma)} zł</b></td><td>z czego ${fmt(r.poza)} zł poza ceną</td></tr></table>
+    ${r.puste.length?`<p style="font-size:12.5px;color:#555">Bez kwoty: ${esc(r.puste.join('; ').toLowerCase())}. Uzupełnisz je w sekcji Cena.</p>`:''}
+    <p style="font-size:11.5px;color:#666">${esc(KOSZTY_UWAGA)}</p>`;
+}
+
+/* ---------- powłoka raportu (od 4.3) ----------
+   Raport idzie tematami, nie wagą wad: spis numerowanych sekcji z boku, nagłówek z danymi oferty,
+   kafle z liczbami, a przy każdej sekcji znak stanu. Sekcja bez treści nie dostaje numeru.
+   W druku spis znika, a zwinięte sekcje i tak się drukują. */
+const RAP_ZNAK={red:['Wady blokujące','zr'],yellow:['Do wyceny','zy'],green:['Bez zastrzeżeń','zg'],todo:['Do sprawdzenia','zn']};
+function rapSkok(id){
+  const e=document.getElementById(id);
+  if(e){e.classList.remove('zw');if(e.scrollIntoView)e.scrollIntoView({behavior:'smooth',block:'start'});}
+  return false;
+}
+function rapZwin(h){h.parentNode.classList.toggle('zw');}
+function rapHero(rodzaj){
+  const p=S.parcel||{}, m=S.meta, mieszk=m.typ==='mieszkanie', cena=+m.cena||0;
+  const d=new Date().toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'});
+  const tyt=(mieszk?'Mieszkanie':'Dom')+(m.powDom?' '+m.powDom+' m²':'')+(!mieszk&&m.powDzialka?', działka '+m.powDzialka+' m²':'');
+  const par=[['Powierzchnia',m.powDom?m.powDom+' m²':''],['Działka',!mieszk&&m.powDzialka?m.powDzialka+' m²':''],
+    ['Rok budowy',m.rok||''],['Cena',cena?fmt(cena)+' zł':'']].filter(x=>x[1]);
+  return `<div class="rhero"><span class="rtag">Zakup &middot; ${mieszk?'Mieszkanie':'Dom'}</span>
+    <h1>${esc(tyt)}</h1>
+    <div>${esc(m.adres||'Adres nieuzupełniony')}${p.id?' &middot; działka '+esc(p.id):''}</div>
+    ${par.length?`<div class="rpar">${par.map(x=>`<span>${x[0]}<b>${esc(String(x[1]))}</b></span>`).join('')}</div>`:''}
+    <div class="sub">${esc(rodzaj)} z ${d} &middot; ${esc(APP.name)} v${esc(APP.ver)}</div></div>`;
+}
+/* kafle: [etykieta, wartość (gotowy HTML), dopisek (gotowy HTML), klasa koloru] */
+function rapKafle(k){
+  return `<div class="rkaf">${k.filter(Boolean).map(x=>`<div class="rk"><div class="l">${x[0]}</div>
+    <div class="v ${x[3]||''}">${x[1]}</div>${x[2]?`<div class="s">${x[2]}</div>`:''}</div>`).join('')}</div>`;
+}
+/* dane oferty obok siebie: to, co wpisałeś, i link do ogłoszenia */
+function rapOferta(){
+  const p=S.parcel||{}, m=S.meta, mieszk=m.typ==='mieszkanie', cena=+m.cena||0;
+  const w=[['Rodzaj',mieszk?'Mieszkanie w bloku':'Dom z działką'],['Adres',esc(m.adres||'')],
+    ['Działka ewidencyjna',esc(p.id||m.dzialka||'')],
+    ['Powierzchnia '+nazwaLokalu(),m.powDom?esc(String(m.powDom))+' m²':''],
+    ['Powierzchnia działki',!mieszk&&m.powDzialka?esc(String(m.powDzialka))+' m²':''],
+    ['Rok budowy',esc(String(m.rok||''))],
+    ['Cena ofertowa',cena?fmt(cena)+' zł':''],
+    ['Cena za m²',cena&&+m.powDom?fmt(cena/m.powDom)+' zł/m²':''],
+    ['Ogłoszenie',m.otodom?`<a href="${esc(m.otodom)}" target="_blank" rel="noopener" style="color:#1d4ed8;word-break:break-all">${esc(m.otodom)}</a>`:'']
+  ].filter(x=>x[1]);
+  if(!w.length)return '';
+  return `<table>${w.map(x=>`<tr><td style="width:38%;color:#555">${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table>
+    <p style="font-size:11.5px;color:#666">Dane z twojego wpisu. Różnice wobec ogłoszenia i ewidencji stoją w podsumowaniu.</p>`;
+}
+function rapPowloka(grupy){
+  let nr=0; const nav=[], body=[];
+  grupy.forEach(g=>{
+    const ss=g.s.filter(x=>x&&x.h&&String(x.h).trim());
+    if(!ss.length)return;
+    nav.push(`<div class="rng">${esc(g.n)}</div>`);
+    body.push(`<div class="rgr">${esc(g.n)}</div>`);
+    ss.forEach(x=>{
+      const id='rs-'+nr, num=String(nr).padStart(2,'0'); nr++;
+      const z=x.znak&&RAP_ZNAK[x.znak]?`<i class="rz ${RAP_ZNAK[x.znak][1]}">${RAP_ZNAK[x.znak][0]}</i>`:'';
+      nav.push(`<a href="#" onclick="return rapSkok('${id}')"><span class="rnn">${num}</span><span>${esc(x.t)}${z}</span></a>`);
+      body.push(`<section class="rs" id="${id}"><h2 onclick="rapZwin(this)" title="Zwiń albo rozwiń sekcję"><span class="rnn">${num}</span><span>${esc(x.t)}</span>${z}</h2>
+        <div class="rsb">${x.h}</div></section>`);
+    });
+  });
+  return `<div class="rap"><aside class="rnav noprint">${nav.join('')}</aside><div class="report">${body.join('')}</div></div>`;
+}
 function viewReportScreening(){
   const w=werdyktScreening();
   const p=S.parcel||{};
@@ -5857,22 +6396,16 @@ function viewReportScreening(){
   const d=new Date().toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'});
   const vcls=w.kolor==='red'?'rr':w.kolor==='green'?'rg':'ry';
   const dec=S.decyzja;
-  $('#view').innerHTML=`
-  <div class="row noprint" style="margin:13px 0">
-    ${S.tryb==='pelny'?`<button class="btn sec" onclick="RAP_WIDOK='';render()">← Raport pełny</button>`
-      :`<button class="btn" onclick="poszerz()">Poszerz do pełnego audytu</button>`}
-    <button class="btn sec" onclick="window.print()">Drukuj / zapisz PDF</button>
-    <button class="btn sec" onclick="saveFile()">Zapisz audyt</button>
-  </div>
-  <div class="report">
-    <h1>Screening nieruchomości</h1>
-    <div class="sub">${esc(APP.name)} v${esc(APP.ver)} &middot; ${esc(S.meta.adres||'—')}${p.id?' &middot; działka '+esc(p.id):''} &middot; ${d}</div>
-
-    <h2>Werdykt wstępny</h2>
-    <p style="font-size:16px"><span class="${vcls}">${esc(w.naglowek.toUpperCase())}</span></p>
+  const podsum=`
+    <p style="font-size:16px;margin:4px 0"><span class="${vcls}">${esc(w.naglowek.toUpperCase())}</span></p>
     ${w.opis?`<p style="font-size:13px">${esc(w.opis)}</p>`:''}
     ${spojnoscRaport()}
-
+    ${rapKafle([
+      ['Wady blokujące',w.red.length,'',w.red.length?'rr':''],
+      ['Do wyceny',w.yel.length,w.cmin?'co najmniej '+fmt(w.cmin)+' zł':'',w.yel.length?'ry':''],
+      ['Sprawdzone',w.spr+'/'+w.cs.length,'punktów screeningu'],
+      ['Cena ofertowa',cena?fmt(cena)+' zł':'—',cena&&S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m²':'']
+    ])}
     <div style="background:#faf9f7;border-left:3px solid ${w.red.length?'#b91c1c':w.yel.length?'#b45309':'#15803d'};padding:12px 14px;margin:12px 0">
       <b style="font-size:13px">W skrócie</b>
       ${w.red.length?`<p style="margin:8px 0 0;font-size:13px"><span class="rr">Wady blokujące (${w.red.length}):</span>
@@ -5882,33 +6415,31 @@ function viewReportScreening(){
         ${w.yel.map(x=>esc(x.t)).join(' &middot; ')}.${w.cmin?' Łącznie co najmniej '+fmt(w.cmin)+' zł kosztów po twojej stronie.':''}</p>`:''}
       <p style="margin:8px 0 0;font-size:13px"><b>Cena:</b> ${esc(w.cena)}</p>
     </div>
-
-    <table>
-      <tr><th>Wady blokujące</th><th>Do wyceny</th><th>Sprawdzone</th><th>Cena ofertowa</th></tr>
-      <tr><td class="rr">${w.red.length}</td><td class="ry">${w.yel.length}</td><td>${w.spr}/${w.cs.length}</td>
-        <td>${cena?fmt(cena)+' zł'+(S.meta.powDom?' &middot; '+fmt(cena/S.meta.powDom)+' zł/m²':''):'—'}</td></tr>
-    </table>
-    ${rcnRaport()}
-
-    ${w.red.length?`<h2>Czerwone flagi</h2>
-      <table><tr><th>Sekcja</th><th>Ustalenie</th></tr>${w.red.map(x=>`<tr><td>${esc(x.mname)}</td>
-        <td><b>${esc(x.t)}</b><br><span style="color:#555;font-size:12px">${esc(strip(x.w)).slice(0,300)}</span></td></tr>`).join('')}</table>`:''}
-
-    ${w.dopytac.length?`<h2>Do dopytania (${w.dopytac.length})</h2>
-      <ul style="font-size:13px">${w.dopytac.map(c=>`<li>${esc(c.q)}${isCrit(c)?' <b>(krytyczne)</b>':''}${S.n[c.id]
-        ?'<br><span style="color:#666;font-size:12px">'+esc(notatkaCzysta(c.id).slice(0,220))+'</span>':''}</li>`).join('')}</ul>`:''}
-
-    ${(uwagiSpojnosci().length||!S.scr||!S.scr.dopasowanie)?''
-      :`<h2>Dopasowanie działki</h2><p style="font-size:13px">${esc(S.scr.dopasowanie)}</p>`}
-    ${S.scr&&S.scr.komentarz?`<h2>Uwagi z researchu</h2><p style="font-size:13px">${esc(S.scr.komentarz)}</p>`:''}
     ${dec?`<p style="font-size:13px;margin-top:14px"><b>Decyzja:</b> ${dec.v==='odpada'?'odpada':'poszerzony do pełnego audytu'}
-      (${new Date(dec.ts).toLocaleDateString('pl-PL')}).</p>`:''}
-
-    <h2>Zastrzeżenie</h2>
-    <p style="font-size:11.5px;color:#666">Screening sprawdza wyłącznie punkty, które potrafią zatrzymać zakup, na podstawie ogłoszenia
+      (${new Date(dec.ts).toLocaleDateString('pl-PL')}).</p>`:''}`;
+  $('#view').innerHTML=`
+  <div class="row noprint" style="margin:13px 0">
+    ${S.tryb==='pelny'?`<button class="btn sec" onclick="RAP_WIDOK='';render()">← Raport pełny</button>`
+      :`<button class="btn" onclick="poszerz()">Poszerz do pełnego audytu</button>`}
+    <button class="btn sec" onclick="window.print()">Drukuj / zapisz PDF</button>
+    <button class="btn sec" onclick="saveFile()">Zapisz audyt</button>
+  </div>
+  ${rapPowloka([
+    {n:'Raport',s:[{t:'Podsumowanie: werdykt wstępny',znak:w.kolor==='red'?'red':w.kolor==='green'?'green':'yellow',h:rapHero('Screening nieruchomości')+podsum}]},
+    {n:'Nieruchomość i cena',s:[
+      {t:'Nieruchomość i oferta',h:rapOferta()},
+      {t:'Cena na tle rynku',h:`<p style="font-size:13px">${esc(w.cena)}</p>${rcnRaport()}`}]},
+    {n:'Ustalenia',s:[
+      {t:'Czerwone flagi',znak:'red',h:w.red.length?`<table><tr><th>Sekcja</th><th>Ustalenie</th></tr>${w.red.map(x=>`<tr><td>${esc(x.mname)}</td>
+        <td><b>${esc(x.t)}</b><br><span style="color:#555;font-size:12px">${esc(strip(x.w)).slice(0,300)}</span></td></tr>`).join('')}</table>`:''},
+      {t:'Do dopytania ('+w.dopytac.length+')',znak:'todo',h:w.dopytac.length?`<ul style="font-size:13px">${w.dopytac.map(c=>`<li>${esc(c.q)}${isCrit(c)?' <b>(krytyczne)</b>':''}${S.n[c.id]
+        ?'<br><span style="color:#666;font-size:12px">'+esc(notatkaCzysta(c.id).slice(0,220))+'</span>':''}</li>`).join('')}</ul>`:''},
+      {t:'Dopasowanie działki',h:(uwagiSpojnosci().length||!S.scr||!S.scr.dopasowanie)?'':`<p style="font-size:13px">${esc(S.scr.dopasowanie)}</p>`},
+      {t:'Uwagi z researchu',h:S.scr&&S.scr.komentarz?`<p style="font-size:13px">${esc(S.scr.komentarz)}</p>`:''}]},
+    {n:'Źródła',s:[{t:'Zakres i zastrzeżenie',h:`<p style="font-size:11.5px;color:#666">Screening sprawdza wyłącznie punkty, które potrafią zatrzymać zakup, na podstawie ogłoszenia
     i rejestrów publicznych. Nie obejmuje stanu technicznego budynku ani pełnej treści księgi wieczystej.
-    Nie zastępuje opinii prawnej, wyceny rzeczoznawcy majątkowego ani ekspertyzy technicznej.</p>
-  </div>`;
+    Nie zastępuje opinii prawnej, wyceny rzeczoznawcy majątkowego ani ekspertyzy technicznej.</p>`}]}
+  ])}`;
 }
 function viewReport(){
   if(S.tryb==='screening'||RAP_WIDOK==='screening')return viewReportScreening();
@@ -5935,14 +6466,18 @@ function viewReport(){
   const fW=f.filter(x=>{const c=allChecks().find(y=>y.id===x.cid);return !c||c.src==='wlasne';});
   const kosztR=fR.reduce((s,x)=>s+(x.cmin||0),0), kosztW=fW.reduce((s,x)=>s+(x.cmin||0),0);
 
+  const ust={stop:[],koszt:[],spr:[],info:[]};
+  red.concat(yel).forEach(x=>ust[x.r].push(x)); Object.keys(ust).forEach(k=>ust[k].sort(wagaSort));
+  const pmin=ust.spr.reduce((s,x)=>s+x.pmin,0), pmax=ust.spr.reduce((s,x)=>s+x.pmax,0);
   let verdict,vcls;
-  if(red.length){verdict='WSTRZYMAJ SIĘ — wady wymagające wyjaśnienia przed umową';vcls='rr';}
-  else if(yel.length>3){verdict='MOŻNA KUPIĆ — po wynegocjowaniu ceny';vcls='ry';}
-  else if(spr<tot*0.4){verdict='AUDYT NIEKOMPLETNY — uzupełnij brakujące punkty';vcls='ry';}
+  if(red.length){verdict='NIE PODPISUJ JESZCZE: najpierw wyjaśnij '+(red.length===1?'jedną kwestię':red.length+' '+odm(red.length,'kwestię','kwestie','kwestii'));vcls='rr';}
+  else if(spr<tot*0.4){verdict='AUDYT NIEKOMPLETNY: uzupełnij brakujące punkty';vcls='ry';}
+  else if(ust.koszt.length){verdict='MOŻNA KUPIĆ po wynegocjowaniu ceny';vcls='ry';}
+  else if(ust.spr.some(x=>x.waga>1)){verdict='MOŻNA KUPIĆ, jeśli sprawdzenia wyjdą dobrze';vcls='ry';}
   else {verdict='BEZ POWAŻNYCH ZASTRZEŻEŃ';vcls='rg';}
 
   const rows=arr=>arr.map(x=>`<tr><td>${esc(x.mname)}</td><td><b>${esc(x.t)}</b><br><span style="color:#555;font-size:12px">${esc(String(x.w).replace(/<[^>]+>/g,'')).slice(0,300)}</span></td>
-    <td style="white-space:nowrap">${x.cmax?(x.cmin?fmt(x.cmin)+'–'+fmt(x.cmax):'do '+fmt(x.cmax))+' zł':'—'}</td></tr>`).join('');
+    <td>${ileKom(x)}</td></tr>`).join('');
 
   /* jeśli przeszedłeś przez sekcję Negocjacje, raport bierze twoje wybory,
      a nie automatyczną kalkulację — to ty decydujesz, co wchodzi do ceny */
@@ -5964,11 +6499,12 @@ function viewReport(){
   const ranked = recznie
     ? wybrane.sort((a,b)=>(negState(b).kwota||0)-(negState(a).kwota||0))
         .map(r=>({arg:r.arg, kwota:negState(r).kwota||0}))
-    : f.filter(x=>x.arg).sort((a,b)=>
-        (b.lv==='red'?1e9:0)+(b.cmax||0) - ((a.lv==='red'?1e9:0)+(a.cmax||0)))
+    : f.filter(x=>x.arg&&x.r==='koszt').sort(wagaSort)
         .map(x=>({arg:x.arg, kwota:x.cmin||0}));
   const args=ranked.slice(0,5);
   const pozostale=ranked.length-args.length;
+  /* do pisma trafia tylko to, co potwierdzone. Podejrzenia idą jako prośba o dokumenty, bez kwot */
+  const prosby=[...new Set(ust.stop.concat(ust.spr).map(x=>x.pr||(x.r==='stop'?'wyjaśnienie: '+x.t.charAt(0).toLowerCase()+x.t.slice(1):'')).filter(Boolean))];
 
   /* jednozdaniowa ocena ceny na tle rynku do podsumowania */
   const rr=rynek();
@@ -5991,19 +6527,17 @@ function viewReport(){
     ? '\nSzacowany koszt usunięcia samych wad wskazanych powyżej to co najmniej '+fmt(obnizka)+' zł.\n'
     : '';
   const zdanieCena = wycenione
-    ? 'W związku z powyższym proponuję cenę '+fmt(propon)+' zł zamiast '+fmt(cena)+' zł.'
+    ? 'Dlatego proponuję cenę '+fmt(propon)+' zł zamiast '+fmt(cena)+' zł.'
     : (args.length
-      ? 'Żadnej z tych okoliczności nie wyceniłem jeszcze kwotowo, natomiast wszystkie obniżają wartość użytkową nieruchomości. Proponuję rozmowę o cenie z ich uwzględnieniem.'
-      : 'Proponuję rozmowę o cenie po zakończeniu weryfikacji stanu prawnego i technicznego.');
+      ? 'Proponuję rozmowę o cenie z uwzględnieniem tych okoliczności.'
+      : 'Do rozmowy o cenie proponuję wrócić, gdy zobaczę dokumenty i wynik oględzin z inspektorem.');
 
   const letter=`Szanowni Państwo,
 
 dziękuję za możliwość obejrzenia nieruchomości${S.meta.adres?' przy '+S.meta.adres:''}${p.id?' (działka nr '+p.id+')':''}.
 
-Jestem zainteresowany zakupem, natomiast przed złożeniem wiążącej oferty przeprowadziłem szczegółową analizę stanu prawnego i technicznego. Wykazała ona okoliczności, które wpływają na wartość nieruchomości i wiążą się z nakładami po mojej stronie:
-
-${args.length?args.map((a,i)=>(i+1)+'. '+a.arg+(a.kwota?'  (szacunek: '+fmt(a.kwota)+' zł)':'')).join('\n'):'(uzupełnij po wypełnieniu audytu)'}${pozostale>0?'\n\nPoza powyższymi zidentyfikowałem jeszcze '+pozostale+' drobniejszych kwestii, które chętnie omówię przy spotkaniu.':''}
-${rcnPismo()}${zdanieKoszt}
+Jestem zainteresowany zakupem. Przed złożeniem wiążącej oferty sprawdziłem stan prawny i techniczny na tyle, na ile pozwalają dostępne dokumenty.
+${args.length?'\nNa cenę wpływają:\n\n':''}${args.length?args.map((a,i)=>(i+1)+'. '+a.arg+(a.kwota?'  (szacunek: '+fmt(a.kwota)+' zł)':'')).join('\n')+'\n':''}${pozostale>0?'\nMam jeszcze '+pozostale+' '+odm(pozostale,'drobniejszą uwagę','drobniejsze uwagi','drobniejszych uwag')+' do omówienia na spotkaniu.\n':''}${prosby.length?'\nPrzed umową przedwstępną proszę o:\n\n'+prosby.map(x=>'- '+x).join('\n')+'\n':''}${rcnPismo()}${zdanieKoszt}
 ${zdanieCena}
 
 Jestem gotów sfinalizować transakcję szybko i bez zbędnych formalności. Jeśli powyższa propozycja jest do rozważenia, proponuję zawarcie umowy przedwstępnej z warunkami dotyczącymi ${red.length?'wyjaśnienia wskazanych kwestii prawnych oraz ':''}stanu technicznego budynku.
@@ -6011,6 +6545,161 @@ Jestem gotów sfinalizować transakcję szybko i bez zbędnych formalności. Je�
 Pozostaję do dyspozycji.
 
 Z poważaniem`;
+
+  const wiersze=arr=>arr.map(x=>`<tr><td><b>${esc(x.t)}</b><br><span style="color:#555;font-size:12px">${esc(String(x.w).replace(/<[^>]+>/g,'')).slice(0,300)}</span></td>
+    <td>${ileKom(x)}</td></tr>`).join('');
+  const notatkiModulu=m=>m.checks.filter(c=>dlaTypu(c)&&S.n[c.id]).map(c=>{
+    const zn=S.s&&S.s[c.id]?S.s[c.id]:null;
+    const dt=sprData(c.id);
+    const opis=zn?(SRCLAB[zn.src]||zn.src)+(dt?', '+dt:''):'źródło niezapisane';
+    return `<p style="font-size:12.5px"><b>${esc(c.q)}</b>
+      <span style="color:#777">(${esc(opis)}${rozstrzygniete(c)?'':', bez rozstrzygnięcia'})</span><br>${esc(S.n[c.id])}</p>`;
+  }).join('');
+  /* jedna sekcja raportu na moduł: stan, wady z kosztem, punkty bez zastrzeżeń, notatki */
+  const sekcjaModulu=m=>{
+    const fm=f.filter(x=>x.mid===m.id);
+    const wg=r=>fm.filter(x=>x.r===r).sort(wagaSort), fs=wg('stop'), fk=wg('koszt'), fp=wg('spr'), fi=wg('info'), fg=fm.filter(x=>x.lv==='green');
+    const cs=CS.filter(c=>c.mid===m.id);
+    const otw=cs.filter(c=>!sprawdzone(c)), kr=otw.filter(isCrit);
+    const nt=notatkiModulu(m);
+    if(!fm.length&&!nt&&!cs.length)return null;
+    return {t:m.name, znak:fs.length?'red':fk.length?'yellow':fp.length||otw.length?'todo':fg.length||fi.length?'green':'',
+      h:`<p class="rstat">Sprawdzone ${cs.filter(sprawdzone).length} z ${cs.length} punktów${otw.length?', do sprawdzenia '+otw.length+(kr.length?'. Krytyczne z nich: '+kr.map(c=>'„'+esc(c.q)+'”').join(', '):''):''}.</p>
+      ${[['stop',fs],['koszt',fk],['spr',fp],['info',fi]].map(([r,l])=>l.length?`<h3>${RODZAJE[r]}</h3>${tabUstalen(l,true,true)}`:'').join('')}
+      ${fg.length?`<h3>Sprawdzone bez zastrzeżeń</h3>
+        <p style="font-size:12.5px;color:#555">${fg.map(x=>esc(x.t)).join(' &middot; ')}</p>`:''}
+      ${nt?`<h3>Notatki ze sprawdzeń</h3>${nt}`:''}`};
+  };
+  const MOD=M.filter(dlaTypu);
+  const mCena=MOD.find(m=>m.id==='m9');
+  const sCena=mCena?sekcjaModulu(mCena):null;
+  /* flagi, których moduł nie należy do tego rodzaju nieruchomości: nie mogą zniknąć z raportu */
+  const fInne=f.filter(x=>!MOD.some(m=>m.id===x.mid));
+  const nInne=Object.keys(S.n).filter(k=>S.n[k]&&!allChecks().some(c=>c.id===k));
+  const rcnN=rcnMa()&&S.rcn.porown&&S.rcn.porown.n?S.rcn.porown.n:0;
+  const zrodla={};
+  Object.keys(S.s||{}).forEach(k=>{const z=S.s[k];if(z&&z.src)zrodla[z.src]=(zrodla[z.src]||0)+1;});
+
+  const podsum=`
+    <p style="font-size:16px;margin:4px 0"><span class="${vcls}">${verdict}</span></p>
+    ${spojnoscRaport()}
+    ${rapKafle([
+      ['Cena ofertowa',cena?fmt(cena)+' zł':'—',cena&&S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m²':''],
+      rr?['Na tle transakcji',(rr.proc>0?'+':'')+rr.proc.toFixed(1).replace('.',',')+'%',
+        (rr.proc>0?'powyżej':'poniżej')+' stawki '+fmt(rr.stawka)+' zł/m²'+(rcnN?' &middot; próba: '+rcnN+' transakcji':''),rr.proc>10?'ry':'']
+        :['Na tle transakcji','—','brak stawki transakcyjnej z okolicy'],
+      ['Wady blokujące',red.length,'',red.length?'rr':''],
+      ['Obniża cenę',ust.koszt.length,cmin?'co najmniej '+fmt(cmin)+' zł':ust.koszt.length?'kwota do policzenia':'nic potwierdzonego',ust.koszt.length?'ry':''],
+      ['Do sprawdzenia',ust.spr.length,'dziś bez wpływu na cenę'],
+      ['Punkty bez zastrzeżeń',grn.length,'',grn.length?'rg':''],
+      ['Sprawdzone',spr+'/'+tot,Math.round(spr/tot*100)+'% punktów'],
+      ['Rozstrzygnięte',done+'/'+tot,Math.round(done/tot*100)+'% punktów'],
+      cena&&obnizka>0?['Proponowana cena',fmt(propon)+' zł','obniżka o '+(obnizka/cena*100).toFixed(1)+'%','rg']:null
+    ])}
+    ${(red.length||yel.length)?`<div style="background:#faf9f7;border-left:3px solid ${red.length?'#b91c1c':'#b45309'};padding:12px 14px;margin:12px 0">
+      <b style="font-size:13px">W skrócie, zanim przeczytasz resztę</b>
+      ${red.length?`<p style="margin:8px 0 0;font-size:13px"><span class="rr">Wady blokujące (${red.length}):</span>
+        ${red.map(x=>esc(x.t)).join(' &middot; ')}. ${red.length===1?'Ta kwestia wymaga':'Te kwestie wymagają'} wyjaśnienia
+        przed podpisaniem czegokolwiek, także umowy przedwstępnej.</p>`:''}
+      <p style="margin:8px 0 0;font-size:13px"><span class="ry">Obniża cenę:</span>
+        ${ust.koszt.length?ust.koszt.map(x=>esc(x.t)).join(' &middot; ')+'.'+(cmin?' Łącznie co najmniej '+fmt(cmin)+' zł.':''):'na razie nic potwierdzonego.'}</p>
+      ${ust.spr.length?`<p style="margin:8px 0 0;font-size:13px"><b>Do sprawdzenia, zanim padnie kwota (${ust.spr.length}):</b>
+        ${ust.spr.map(x=>esc(x.t)).join(' &middot; ')}.</p>`:''}
+      ${ust.info.length?`<p style="margin:8px 0 0;font-size:13px;color:#666"><b>Nie podnoś w negocjacjach (${ust.info.length}):</b>
+        ${ust.info.map(x=>esc(x.t)).join(' &middot; ')}.</p>`:''}
+      ${rynkOcena?`<p style="margin:8px 0 0;font-size:13px"><b>Cena:</b> ${esc(rynkOcena)}</p>`:''}
+    </div>`:''}
+    <p style="font-size:12.5px;color:#555;margin-top:6px">Sprawdzone to punkty, którymi się zająłeś, razem z tymi, gdzie rejestr
+      nie dał odpowiedzi. Rozstrzygnięte to te, które mają wybraną odpowiedź i wchodzą do oceny.
+      ${bezRoz.length?'Różnicę robi '+bezRoz.length+' '+(bezRoz.length===1?'punkt':'punktów')+' sprawdzonych bez rozstrzygnięcia — lista w sekcji „Sprawdzone, bez rozstrzygnięcia”.':''}</p>`;
+
+  const wycena=`
+    ${cena&&!(obnizka>0)?`<p style="margin-top:12px">Cena ofertowa: <b>${fmt(cena)} zł</b>${S.meta.powDom?' &middot; '+fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}.
+      Żadna wada nie ma jeszcze potwierdzonej kwoty, więc nie odejmuję nic od ceny.
+      ${pmax?'Gdyby potwierdziły się wszystkie podejrzenia, typowe koszty to '+widelki(pmin,pmax)+'. To widełki programu, nie wycena tego domu.':''}
+      ${rr?'':'Najmocniejszy argument to ceny podobnych domów: wpisz stawkę transakcyjną za m² w sekcji Cena, a policzę różnicę.'}</p>`:''}
+    ${cena&&obnizka>0?`
+    <table>
+      <tr><th>Pozycja</th><th>Kwota</th><th>Komentarz</th></tr>
+      <tr><td>Cena ofertowa</td><td><b>${fmt(cena)} zł</b></td><td>${S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}</td></tr>
+      <tr><td>Potwierdzone wady</td><td><b>${widelki(cmin,cmax)||'0 zł'}</b></td><td>Typowe widełki programu. Przed rozmową zamień je na wycenę wykonawcy</td></tr>
+      <tr><td>Do sprawdzenia</td><td>${widelki(pmin,pmax)||'—'}</td><td>Nie odejmuję tego od ceny, dopóki się nie potwierdzi</td></tr>
+      <tr><td><b>Proponowana cena</b></td><td class="rg"><b>${fmt(propon)} zł</b></td>
+        <td>Obniżka o ${fmt(obnizka)} zł, czyli ${(obnizka/cena*100).toFixed(1)}%${przekroczony?' — ograniczona do 15% ceny':''}</td></tr>
+    </table>
+    ${przekroczony?`<blockquote><b>Uwaga.</b> Wyliczone koszty usunięcia wad (${fmt(bazaObnizki)} zł) przekraczają 15% ceny ofertowej.
+      W takiej sytuacji negocjacja ceny zwykle nie ma sensu. Realne pytanie brzmi nie „ile utargować", tylko „czy w ogóle kupować".</blockquote>`:''}
+    <p style="font-size:12px;color:#666">${recznie?'Kwoty pochodzą z twoich wyborów w sekcji Negocjacje ('+wybrane.length+' '+(wybrane.length===1?'pozycja':'pozycji')+').':'Metoda: podstawą obniżki jest dolna granica szacunków, nie suma najgorszych scenariuszy. Przejdź do sekcji Negocjacje, żeby zdecydować samodzielnie.'}</p>
+    ${(oferta1||granica)?`<h3>Twoje trzy ceny</h3>
+    <table>
+      <tr><th>Pierwsza oferta</th><th>Cena docelowa</th><th>Granica</th></tr>
+      <tr><td>${oferta1?fmt(oferta1)+' zł':'—'}</td><td>${propon?fmt(propon)+' zł':'—'}</td><td>${granica?fmt(granica)+' zł':'—'}</td></tr>
+    </table>
+    <p style="font-size:12px;color:#666">Granicy nie przekraczaj — ustaliłeś ją na spokojnie, przed rozmową.</p>`:''}`:''}`;
+
+  const podzial=`
+    <p style="font-size:12.5px;color:#555">Płatny raport o terenie (rzędu 100–300 zł) odczytuje dane z rejestrów i map.
+    Nie ma dostępu do księgi wieczystej ani do wnętrza budynku — to musisz sprawdzić sam albo zlecić inspektorowi.</p>
+    <table>
+      <tr><th>Zakres</th><th>Punktów</th><th>Sprawdzone / rozstrzygnięte</th><th>Znalezione wady</th><th>Koszty</th></tr>
+      <tr><td><b>Zwykle w płatnym raporcie</b><br><span style="color:#666;font-size:11.5px">grunt, plan miejscowy, media, drogi, zagrożenia środowiskowe, ceny transakcyjne</span></td>
+        <td>${R_ALL.length}</td><td>${rSpr} / ${rDone}</td>
+        <td>${fR.filter(x=>x.lv==='red').length} czerw. / ${fR.filter(x=>x.r==='koszt').length} do ceny</td>
+        <td>${kosztR?fmt(kosztR)+' zł':'—'}</td></tr>
+      <tr><td><b>Tylko twoje: dokumenty i oględziny</b><br><span style="color:#666;font-size:11.5px">księga wieczysta, stan i legalność budynku, wnętrze, rozmowy</span></td>
+        <td>${W_ALL.length}</td><td>${wSpr} / ${wDone}</td>
+        <td>${fW.filter(x=>x.lv==='red').length} czerw. / ${fW.filter(x=>x.r==='koszt').length} do ceny</td>
+        <td>${kosztW?fmt(kosztW)+' zł':'—'}</td></tr>
+    </table>
+    ${kosztW>kosztR?`<blockquote style="font-size:12.5px"><b>Zwróć uwagę:</b> wady wykryte poza zakresem płatnego raportu
+      (${fmt(kosztW)} zł) przewyższają te z zakresu raportowego (${fmt(kosztR)} zł). To typowe przy zakupie domu.</blockquote>`:''}`;
+
+  const doZrobienia=zostaje.length?`
+      ${zostKryt.length?`<p style="font-size:12.5px"><b>Krytyczne przed decyzją (${zostKryt.length}).</b>
+        Każdy z tych punktów potrafi zatrzymać zakup, więc zamknij je, zanim podpiszesz cokolwiek.<br>
+        <span style="color:#555">${zostKryt.map(c=>esc(c.q)).join(' &middot; ')}</span></p>`:
+        `<p style="font-size:12.5px"><b>Krytyczne punkty masz sprawdzone.</b> Zostały same uzupełniające.</p>`}
+      ${zostReszta.length?`<p style="font-size:12.5px"><b>Warte sprawdzenia (${zostReszta.length}).</b>
+        Wpływają na komfort i na siłę w negocjacjach, ale same z siebie nie zatrzymają transakcji.<br>
+        <span style="color:#555">${zostReszta.map(c=>esc(c.q)).join(' &middot; ')}</span></p>`:''}`:'';
+
+  const bezRozHtml=bezRoz.length?`
+      <p style="font-size:12.5px;color:#555">Te punkty były sprawdzane, ale rejestr, mapa albo rozmowa nie dały jednoznacznej odpowiedzi.
+      Nie wracają na listę do zrobienia. Uzasadnienie każdego znajdziesz w notatkach.</p>
+      <table><tr><th>Sekcja</th><th>Pytanie</th><th>Sprawdzone</th></tr>
+      ${bezRoz.map(c=>{const m=M.find(x=>x.id===c.mid);
+        return `<tr><td>${esc(m?m.name:'')}</td><td>${esc(c.q)}${isCrit(c)?' <b>(krytyczne)</b>':''}</td>
+          <td style="white-space:nowrap">${sprData(c.id)||'wcześniej'}</td></tr>`;}).join('')}</table>`:'';
+
+  const umowa=`
+    <ul style="font-size:13px">
+      <li>Warunek zawieszający: przedstawienie odpisu księgi wieczystej bez wzmianek na dzień zawarcia umowy przyrzeczonej.</li>
+      ${red.some(x=>x.mid==='m2')?'<li>Warunek: wykreślenie obciążeń ujawnionych w dziale III przed zawarciem umowy przyrzeczonej.</li>':''}
+      ${f.some(x=>x.cid==='kw_hipoteka'&&x.lv==='yellow')?'<li>Zapis o spłacie bezpośredniej: część ceny płatna na rachunek techniczny banku wskazany w promesie.</li>':''}
+      ${red.some(x=>x.mid==='m4')||yel.some(x=>x.mid==='m4')?'<li>Oświadczenie sprzedającego o zgodności stanu faktycznego z dokumentacją budowlaną oraz o braku toczących się postępowań przed nadzorem budowlanym.</li>':''}
+      <li>Prawo do przeprowadzenia inspekcji technicznej przez wskazanego przeze mnie rzeczoznawcę przed umową przyrzeczoną.</li>
+      <li>Zobowiązanie do wydania nieruchomości wolnej od osób i rzeczy oraz do wymeldowania wszystkich osób.</li>
+      <li>Zobowiązanie do przekazania: świadectwa energetycznego, dokumentacji budowlanej, protokołów przeglądów, gwarancji i instrukcji urządzeń.</li>
+      <li>Kara umowna na wypadek odstąpienia od umowy przez sprzedającego oraz zadatek zamiast zaliczki.</li>
+    </ul>`;
+
+  const zrodlaHtml=`
+    <table>
+      <tr><th>Źródło</th><th>Stan w tym raporcie</th></tr>
+      <tr><td>Rejestry i mapy publiczne (zakres płatnego raportu o terenie)</td><td>sprawdzone ${rSpr} z ${R_ALL.length} punktów</td></tr>
+      <tr><td>Dokumenty, księga wieczysta, oględziny i rozmowy</td><td>sprawdzone ${wSpr} z ${W_ALL.length} punktów</td></tr>
+      <tr><td>Rejestr Cen Nieruchomości</td><td>${rcnMa()?S.rcn.transakcje.length+' transakcji w tabeli, pobrane '+esc(dataPl(S.rcn.ts)):'nie pobrano'}</td></tr>
+      <tr><td>Skan okolicy (OpenStreetMap)</td><td>${S.poi&&S.poi.list?S.poi.list.length+' obiektów':'nie wykonano'}</td></tr>
+      <tr><td>Ogłoszenie</td><td>${S.meta.otodom?'link zapisany w danych oferty':'brak linku'}</td></tr>
+      ${Object.keys(zrodla).length?`<tr><td>Skąd pochodzą odpowiedzi</td><td>${Object.keys(zrodla).map(k=>esc(SRCLAB[k]||k)+': '+zrodla[k]).join(' &middot; ')}</td></tr>`:''}
+    </table>
+    ${Object.keys(S.n).filter(k=>S.n[k]).length?`<p style="font-size:12.5px;color:#555">Notatki przy sekcjach to pełny zapis tego, co ustaliłeś przy każdym punkcie, razem ze źródłem i datą odczytu.
+      To ten sam tekst, który trafia na kartę w Notion.</p>`:''}
+    <h3>Zastrzeżenie</h3>
+    <p style="font-size:11.5px;color:#666">Zakres kontroli opracowano m.in. w oparciu o workbook „Samodzielny audyt działki"
+    Marcina Jaremki (BezpiecznyGrunt.pl), rozszerzony o moduł stanu technicznego budynku i zaktualizowany o stan prawny z sierpnia 2026 r.
+    Ten dokument jest narzędziem pomocniczym opartym na danych z rejestrów publicznych i na własnych obserwacjach.
+    Nie zastępuje opinii prawnej, wyceny rzeczoznawcy majątkowego ani ekspertyzy technicznej. Szacunki kosztów są orientacyjne.</p>`;
 
   $('#view').innerHTML=`
   <div class="row noprint" style="margin:13px 0">
@@ -6031,143 +6720,25 @@ Z poważaniem`;
       <button class="btn sm" onclick="togglePaste(true)">Wklej wyniki</button>
     </div>
   </div>
-
-  <div class="report">
-    <h1>Karta audytu nieruchomości</h1>
-    <div class="sub">${esc(APP.name)} v${esc(APP.ver)} &middot; ${esc(S.meta.adres||'—')}${p.id?' &middot; działka '+esc(p.id):''} &middot; ${d}</div>
-
-    <h2>Werdykt</h2>
-    <p style="font-size:16px"><span class="${vcls}">${verdict}</span></p>
-    ${spojnoscRaport()}
-
-    ${(red.length||yel.length)?`<div style="background:#faf9f7;border-left:3px solid ${red.length?'#b91c1c':'#b45309'};padding:12px 14px;margin:12px 0">
-      <b style="font-size:13px">W skrócie, zanim przeczytasz resztę</b>
-      ${red.length?`<p style="margin:8px 0 0;font-size:13px"><span class="rr">Wady blokujące (${red.length}):</span>
-        ${red.map(x=>esc(x.t)).join(' &middot; ')}. ${red.length===1?'Ta kwestia wymaga':'Te kwestie wymagają'} wyjaśnienia
-        przed podpisaniem czegokolwiek, także umowy przedwstępnej.</p>`:''}
-      ${yel.length?`<p style="margin:8px 0 0;font-size:13px"><span class="ry">Wady do wyceny (${yel.length}):</span>
-        ${yel.slice(0,8).map(x=>esc(x.t)).join(' &middot; ')}${yel.length>8?' i '+(yel.length-8)+' innych':''}.
-        ${cmin?'Łącznie co najmniej '+fmt(cmin)+' zł kosztów po twojej stronie.':''}</p>`:''}
-      ${!red.length&&yel.length<=3?`<p style="margin:8px 0 0;font-size:13px">Nie znalazłem wad blokujących.
-        Pozostałe uwagi nadają się do negocjacji, nie do rezygnacji.</p>`:''}
-      ${rynkOcena?`<p style="margin:8px 0 0;font-size:13px"><b>Cena:</b> ${esc(rynkOcena)}</p>`:''}
-    </div>`:''}
-    <table>
-      <tr><th>Wady blokujące</th><th>Wady do negocjacji</th><th>Punkty bez zastrzeżeń</th><th>Sprawdzone</th><th>Rozstrzygnięte</th></tr>
-      <tr><td class="rr">${red.length}</td><td class="ry">${yel.length}</td><td class="rg">${grn.length}</td>
-      <td>${spr}/${tot} (${Math.round(spr/tot*100)}%)</td>
-      <td>${done}/${tot} (${Math.round(done/tot*100)}%)</td></tr>
-    </table>
-
-    <p style="font-size:12.5px;color:#555;margin-top:6px">Sprawdzone to punkty, którymi się zająłeś, razem z tymi, gdzie rejestr
-      nie dał odpowiedzi. Rozstrzygnięte to te, które mają wybraną odpowiedź i wchodzą do oceny.
-      ${bezRoz.length?'Różnicę robi '+bezRoz.length+' '+(bezRoz.length===1?'punkt':'punktów')+' sprawdzonych bez rozstrzygnięcia — lista niżej.':''}</p>
-
-    ${rcnRaport()}
-
-    <h2>Podział pracy: raport a twoje oględziny</h2>
-    <p style="font-size:12.5px;color:#555">Płatny raport o terenie (rzędu 100–300 zł) odczytuje dane z rejestrów i map.
-    Nie ma dostępu do księgi wieczystej ani do wnętrza budynku — to musisz sprawdzić sam albo zlecić inspektorowi.</p>
-    <table>
-      <tr><th>Zakres</th><th>Punktów</th><th>Sprawdzone / rozstrzygnięte</th><th>Znalezione wady</th><th>Koszty</th></tr>
-      <tr><td><b>Zwykle w płatnym raporcie</b><br><span style="color:#666;font-size:11.5px">grunt, plan miejscowy, media, drogi, zagrożenia środowiskowe, ceny transakcyjne</span></td>
-        <td>${R_ALL.length}</td><td>${rSpr} / ${rDone}</td>
-        <td>${fR.filter(x=>x.lv==='red').length} czerw. / ${fR.filter(x=>x.lv==='yellow').length} żółt.</td>
-        <td>${kosztR?fmt(kosztR)+' zł':'—'}</td></tr>
-      <tr><td><b>Tylko twoje: dokumenty i oględziny</b><br><span style="color:#666;font-size:11.5px">księga wieczysta, stan i legalność budynku, wnętrze, rozmowy</span></td>
-        <td>${W_ALL.length}</td><td>${wSpr} / ${wDone}</td>
-        <td>${fW.filter(x=>x.lv==='red').length} czerw. / ${fW.filter(x=>x.lv==='yellow').length} żółt.</td>
-        <td>${kosztW?fmt(kosztW)+' zł':'—'}</td></tr>
-    </table>
-    ${kosztW>kosztR?`<blockquote style="font-size:12.5px"><b>Zwróć uwagę:</b> wady wykryte poza zakresem płatnego raportu
-      (${fmt(kosztW)} zł) przewyższają te z zakresu raportowego (${fmt(kosztR)} zł). To typowe przy zakupie domu.</blockquote>`:''}
-
-    ${cena&&!cmax?`<p style="margin-top:12px">Cena ofertowa: <b>${fmt(cena)} zł</b>${S.meta.powDom?' &middot; '+fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}.
-      Audyt nie wykazał dotąd wad wycenialnych.</p>`:''}
-    ${cena&&cmax?`
-    <h2>Wycena wad i propozycja ceny</h2>
-    <table>
-      <tr><th>Pozycja</th><th>Kwota</th><th>Komentarz</th></tr>
-      <tr><td>Cena ofertowa</td><td><b>${fmt(cena)} zł</b></td><td>${S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}</td></tr>
-      <tr><td>Koszty w zasadzie pewne</td><td><b>${fmt(cmin)} zł</b></td><td>Dolna granica wycen — to argumentujesz w rozmowie</td></tr>
-      <tr><td>Ryzyko maksymalne</td><td>${fmt(cmax)} zł</td><td>Gdyby każda wada okazała się najgorszym wariantem</td></tr>
-      <tr><td><b>Proponowana cena</b></td><td class="rg"><b>${fmt(propon)} zł</b></td>
-        <td>Obniżka o ${fmt(obnizka)} zł, czyli ${(obnizka/cena*100).toFixed(1)}%${przekroczony?' — ograniczona do 15% ceny':''}</td></tr>
-    </table>
-    ${przekroczony?`<blockquote><b>Uwaga.</b> Wyliczone koszty usunięcia wad (${fmt(bazaObnizki)} zł) przekraczają 15% ceny ofertowej.
-      W takiej sytuacji negocjacja ceny zwykle nie ma sensu. Realne pytanie brzmi nie „ile utargować", tylko „czy w ogóle kupować".</blockquote>`:''}
-    <p style="font-size:12px;color:#666">${recznie?'Kwoty pochodzą z twoich wyborów w sekcji Negocjacje ('+wybrane.length+' '+(wybrane.length===1?'pozycja':'pozycji')+').':'Metoda: podstawą obniżki jest dolna granica szacunków, nie suma najgorszych scenariuszy. Przejdź do sekcji Negocjacje, żeby zdecydować samodzielnie.'}</p>
-    ${(oferta1||granica)?`<h2>Twoje trzy ceny</h2>
-    <table>
-      <tr><th>Pierwsza oferta</th><th>Cena docelowa</th><th>Granica</th></tr>
-      <tr><td>${oferta1?fmt(oferta1)+' zł':'—'}</td><td>${propon?fmt(propon)+' zł':'—'}</td><td>${granica?fmt(granica)+' zł':'—'}</td></tr>
-    </table>
-    <p style="font-size:12px;color:#666">Granicy nie przekraczaj — ustaliłeś ją na spokojnie, przed rozmową.</p>`:''}`:''}
-
-    ${red.length?`<h2>Wady blokujące — wyjaśnij przed umową przedwstępną</h2>
-      <table><tr><th>Sekcja</th><th>Ustalenie</th><th>Koszt</th></tr>${rows(red)}</table>`:''}
-
-    ${yel.length?`<h2>Wady do wyceny — karta przetargowa</h2>
-      <table><tr><th>Sekcja</th><th>Ustalenie</th><th>Koszt</th></tr>${rows(yel)}</table>`:''}
-
-    ${grn.length?`<h2>Sprawdzone bez zastrzeżeń</h2>
-      <p style="font-size:12.5px;color:#555">${grn.map(x=>esc(x.t)).join(' &middot; ')}</p>`:''}
-
-    ${bezRoz.length?`<h2>Sprawdzone, bez rozstrzygnięcia</h2>
-      <p style="font-size:12.5px;color:#555">Te punkty były sprawdzane, ale rejestr, mapa albo rozmowa nie dały jednoznacznej odpowiedzi.
-      Nie wracają na listę do zrobienia. Uzasadnienie każdego znajdziesz w notatkach.</p>
-      <table><tr><th>Sekcja</th><th>Pytanie</th><th>Sprawdzone</th></tr>
-      ${bezRoz.map(c=>{const m=M.find(x=>x.id===c.mid);
-        return `<tr><td>${esc(m?m.name:'')}</td><td>${esc(c.q)}${isCrit(c)?' <b>(krytyczne)</b>':''}</td>
-          <td style="white-space:nowrap">${sprData(c.id)||'wcześniej'}</td></tr>`;}).join('')}</table>`:''}
-
-    ${zostaje.length?`<h2>Do zrobienia</h2>
-      ${zostKryt.length?`<p style="font-size:12.5px"><b>Krytyczne przed decyzją (${zostKryt.length}).</b>
-        Każdy z tych punktów potrafi zatrzymać zakup, więc zamknij je, zanim podpiszesz cokolwiek.<br>
-        <span style="color:#555">${zostKryt.map(c=>esc(c.q)).join(' &middot; ')}</span></p>`:
-        `<p style="font-size:12.5px"><b>Krytyczne punkty masz sprawdzone.</b> Zostały same uzupełniające.</p>`}
-      ${zostReszta.length?`<p style="font-size:12.5px"><b>Warte sprawdzenia (${zostReszta.length}).</b>
-        Wpływają na komfort i na siłę w negocjacjach, ale same z siebie nie zatrzymają transakcji.<br>
-        <span style="color:#555">${zostReszta.map(c=>esc(c.q)).join(' &middot; ')}</span></p>`:''}`:''}
-
-    ${Object.keys(S.n).filter(k=>S.n[k]).length?`<h2>Notatki ze sprawdzeń</h2>
-      <p style="font-size:12.5px;color:#555">Pełny zapis tego, co ustaliłeś przy każdym punkcie, razem ze źródłem i datą odczytu.
-      To ten sam tekst, który trafia na kartę w Notion.</p>
-      ${M.filter(dlaTypu).map(m=>{
-        const ks=m.checks.filter(c=>dlaTypu(c)&&S.n[c.id]);
-        if(!ks.length)return '';
-        return `<h3 style="font-size:13px;margin:14px 0 4px">${esc(m.name)}</h3>`+ks.map(c=>{
-          const zn=S.s&&S.s[c.id]?S.s[c.id]:null;
-          const dt=sprData(c.id);
-          const opis=zn?(SRCLAB[zn.src]||zn.src)+(dt?', '+dt:''):'źródło niezapisane';
-          return `<p style="font-size:12.5px"><b>${esc(c.q)}</b>
-            <span style="color:#777">(${esc(opis)}${rozstrzygniete(c)?'':', bez rozstrzygnięcia'})</span><br>${esc(S.n[c.id])}</p>`;
-        }).join('');
-      }).join('')}
-      ${Object.keys(S.n).filter(k=>S.n[k]&&!allChecks().some(c=>c.id===k)).map(k=>
-        `<p style="font-size:12.5px"><b>${esc(k)}</b><br>${esc(S.n[k])}</p>`).join('')}`:''}
-
-    <h2>Propozycja pisma negocjacyjnego</h2>
-    <blockquote id="letterBox" style="white-space:pre-wrap">${esc(letter)}</blockquote>
-
-    <h2>Rekomendowane zapisy w umowie przedwstępnej</h2>
-    <ul style="font-size:13px">
-      <li>Warunek zawieszający: przedstawienie odpisu księgi wieczystej bez wzmianek na dzień zawarcia umowy przyrzeczonej.</li>
-      ${red.some(x=>x.mid==='m2')?'<li>Warunek: wykreślenie obciążeń ujawnionych w dziale III przed zawarciem umowy przyrzeczonej.</li>':''}
-      ${f.some(x=>x.cid==='kw_hipoteka'&&x.lv==='yellow')?'<li>Zapis o spłacie bezpośredniej: część ceny płatna na rachunek techniczny banku wskazany w promesie.</li>':''}
-      ${red.some(x=>x.mid==='m4')||yel.some(x=>x.mid==='m4')?'<li>Oświadczenie sprzedającego o zgodności stanu faktycznego z dokumentacją budowlaną oraz o braku toczących się postępowań przed nadzorem budowlanym.</li>':''}
-      <li>Prawo do przeprowadzenia inspekcji technicznej przez wskazanego przeze mnie rzeczoznawcę przed umową przyrzeczoną.</li>
-      <li>Zobowiązanie do wydania nieruchomości wolnej od osób i rzeczy oraz do wymeldowania wszystkich osób.</li>
-      <li>Zobowiązanie do przekazania: świadectwa energetycznego, dokumentacji budowlanej, protokołów przeglądów, gwarancji i instrukcji urządzeń.</li>
-      <li>Kara umowna na wypadek odstąpienia od umowy przez sprzedającego oraz zadatek zamiast zaliczki.</li>
-    </ul>
-
-    <h2>Zastrzeżenie</h2>
-    <p style="font-size:11.5px;color:#666">Zakres kontroli opracowano m.in. w oparciu o workbook „Samodzielny audyt działki"
-    Marcina Jaremki (BezpiecznyGrunt.pl), rozszerzony o moduł stanu technicznego budynku i zaktualizowany o stan prawny z sierpnia 2026 r.
-    Ten dokument jest narzędziem pomocniczym opartym na danych z rejestrów publicznych i na własnych obserwacjach.
-    Nie zastępuje opinii prawnej, wyceny rzeczoznawcy majątkowego ani ekspertyzy technicznej. Szacunki kosztów są orientacyjne.</p>
-  </div>`;
+  ${rapPowloka([
+    {n:'Raport',s:[{t:'Podsumowanie: werdykt',znak:vcls==='rr'?'red':vcls==='rg'?'green':ust.koszt.length?'yellow':'todo',h:rapHero('Karta audytu nieruchomości')+podsum},
+      {t:'Co jest nie tak i ile to waży',znak:ust.stop.length?'red':ust.koszt.length?'yellow':ust.spr.length?'todo':'',h:Object.keys(RODZAJE).filter(k=>ust[k].length).map(k=>`<h3>${RODZAJE[k]} (${ust[k].length})</h3>${tabUstalen(ust[k],k!=='info')}`).join('')}]},
+    {n:'Nieruchomość i cena',s:[
+      {t:'Nieruchomość i oferta',h:rapOferta()},
+      {t:'Cena na tle rynku',znak:sCena?sCena.znak:'',h:(rynkOcena?`<p style="font-size:13px"><b>Cena:</b> ${esc(rynkOcena)}</p>`:'')+rcnRaport()+(sCena?sCena.h:'')},
+      {t:'Koszty zakupu',h:kosztyRaport()},
+      {t:'Wycena wad i propozycja ceny',h:wycena}]},
+    {n:'Ustalenia według obszarów',s:MOD.filter(m=>m.id!=='m9').map(sekcjaModulu).concat([
+      fInne.length?{t:'Pozostałe ustalenia',h:`<table><tr><th>Ustalenie</th><th>Koszt</th></tr>${wiersze(fInne)}</table>`}:null,
+      nInne.length?{t:'Notatki spoza listy pytań',h:nInne.map(k=>`<p style="font-size:12.5px"><b>${esc(k)}</b><br>${esc(S.n[k])}</p>`).join('')}:null])},
+    {n:'Decyzja',s:[
+      {t:'Do zrobienia',znak:zostKryt.length?'todo':'',h:doZrobienia},
+      {t:'Sprawdzone, bez rozstrzygnięcia',h:bezRozHtml},
+      {t:'Podział pracy: raport a twoje oględziny',h:podzial},
+      {t:'Propozycja pisma negocjacyjnego',h:`<blockquote id="letterBox" style="white-space:pre-wrap">${esc(letter)}</blockquote>`},
+      {t:'Rekomendowane zapisy w umowie przedwstępnej',h:umowa}]},
+    {n:'Źródła',s:[{t:'Źródła i zakres danych',h:zrodlaHtml}]}
+  ])}`;
 }
 function copyLetter(){
   const t=document.getElementById('letterBox').textContent;
@@ -6176,7 +6747,11 @@ function copyLetter(){
 }
 
 /* ---------- START ---------- */
-load();render();
+load();{let i=0; while(i++<15&&przyjmijWyniki(false));}render();
+if(pliki()&&typeof window!=='undefined'&&window.addEventListener){
+  window.addEventListener('focus',sprawdzPliki);
+  setInterval(sprawdzPliki,20000); setTimeout(sprawdzPliki,1500);
+}
 </script>
 </body>
 </html>

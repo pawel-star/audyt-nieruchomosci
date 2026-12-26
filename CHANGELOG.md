@@ -1,5 +1,54 @@
 # Historia zmian
 
+## 4.8 (26.12.2026)
+- **Ponowny research nie gubi ustaleń.** Nowe wyniki zastępowały całe notatki. Teraz akapity zaczynające się od daty `[dd.mm.rrrr]` i notatki wpisane ręcznie zostają pod nową treścią (`zachowajStarsze()`). Wynik bez rozstrzygnięcia nie kasuje odpowiedzi ręcznej ani tej z dopisku. Inna odpowiedź nadal wchodzi i jest na karcie z przyciskiem „Przywróć”.
+- Przed wczytaniem wyników strona zapisuje kopię audytu w `audyt_kopia_wyniki` (bez modeli terenu).
+
+## 4.7 (26.12.2026)
+- **Dopiski z dysku.** Strona czyta `dane/dopiski.js` i dopisuje ustalenia do audytu tej samej nieruchomości (`przyjmijDopiski()`). Niczego nie zastępuje: notatka dostaje akapit z datą, a odpowiedź wchodzi tylko tam, gdzie jej nie było. Przed zmianą zapisuje kopię w `audyt_kopia_dopisek` (bez modeli terenu). Karta na Starcie wymienia punkty i ma przycisk „Cofnij dopisek”, który zostawia późniejsze zmiany.
+- Nowe pytanie `b_kominek` (Budynek): czy w kominku albo piecu wolno palić według uchwały antysmogowej, kody `nd`, `tak`, `nie`. Bez kwoty, bo nie mam zweryfikowanych cen.
+- Pozostałe kody i id bez zmian. Test: `test/dopiski.js`.
+
+## 4.6 (26.12.2026)
+- **Raport mówi, co jest nie tak, ile to waży i ile z tego wolno odjąć od ceny.** Dotąd każda żółta flaga z widełkami szła do sumy, więc sam materiał dachu albo brak dokumentu dawał „koszt w zasadzie pewny”. Od teraz każda flaga ma rodzaj (`OCENY`, `ocena()`): warunek umowy, potwierdzona wada, podejrzenie do sprawdzenia albo cecha, której nie warto podnosić. Do ceny wchodzą tylko potwierdzone wady. Widełki podejrzeń idą do `pmin` i `pmax`.
+- Nowa sekcja raportu „Co jest nie tak i ile to waży”: najnowszy fragment notatki, waga, kwota z jej źródłem i następny krok. Ten sam układ mają sekcje obszarów. Krytyczne niesprawdzone punkty raport wymienia z nazwy.
+- Pismo negocjacyjne powołuje się tylko na potwierdzone wady, a o brakujące dokumenty prosi w osobnej liście, bez kwot.
+- **Otulina parku krajobrazowego ma własny kod `otulina`.** Wcześniej miała wspólny kod z rezerwatem i wychodziła z niej wada blokująca. `migruj()` poprawia zapisane audyty, gdy notatka mówi o otulinie parku krajobrazowego i nie wspomina rezerwatu ani parku narodowego.
+- Brak planu miejscowego przy stojącym domu nie jest już argumentem do ceny, a opis uwzględnia uchwalony plan ogólny.
+- Pozostałe kody i id bez zmian. Kwoty w widełkach są te same co wcześniej i nadal są typowe, nie wyliczone dla konkretnego domu.
+- Test: `test/ocena.js`.
+
+## 4.5 (26.12.2026)
+- **Model pokrycia terenu (`result.asc`) pobiera się i wczytuje sam.** Dotąd trzeba było pobrać plik z GUGiK i wskazać go przyciskiem przy każdym domu. Teraz `research.js start` (a gdy numer działki ustalił dopiero research, `zapisz`) pobiera NMPT i NMT, w razie samych zer bierze starszą wersję modelu i zapisuje `dane/modele/<działka>.js`. Strona wczytuje go tylko do działki o tym samym numerze. Bez researchu: przycisk „Pobierz model przez Claude Code” na karcie słońca albo `node research.js model <id działki>`. Ręczne wczytanie zostaje jako droga zapasowa.
+- **Wyniki researchu wchodzą do otwartej strony bez odświeżania.** Strona zagląda do pliku wyników co 20 sekund i po powrocie do karty, z przerwą na czas pisania.
+- **Wynik nie ginie, gdy przed otwarciem audytu pójdzie research innej nieruchomości.** Plik wyników trzyma także 12 poprzednich przebiegów, każdy z kluczem nieruchomości.
+- **Zmienione odpowiedzi są widoczne.** Gdy wynik zmieni wcześniejszą odpowiedź albo ręczną notatkę, karta wyników pokazuje, co było i co jest, z przyciskiem „Przywróć”.
+- **Powódź bez przeglądarki.** Hydroportal ma usługę HTTP, więc pakiet z powodzią nie zajmuje już przeglądarki z jej powodu.
+- Kody i id pytań bez zmian. Adres strony i zapis w przeglądarce (`audyt_v1`) bez zmian.
+- Sprawdzone: patrz `test/pliki.js` (pobieranie na podstawionych odpowiedziach GUGiK, dopasowanie do działki, starsza wersja modelu, poprzednie wyniki, przywracanie), dotychczasowe testy i wczytywanie w Chromium ze strony otwartej z dysku. Prawdziwego pobrania z GUGiK nie sprawdziłem, bo środowisko, w którym powstała zmiana, nie ma do niego dostępu.
+
+## 4.4 (26.12.2026)
+- **Pięć nowych pytań i kalkulator kosztów zakupu: to, co raport RentRay miał, a audyt nie.** Wszystkie pytania są dla domu i mieszkania, żadne nie wchodzi do screeningu (liczba zadań screeningu bez zmian).
+  - `s_halas_mapa` (Środowisko): poziom hałasu ze strategicznych map akustycznych, kody `brak`, `umiark` (55–59 dB LDWN), `podwyz` (60–64), `wysoki` (65 i więcej). Uzupełnia `n_halas`, które zostaje pytaniem o wizytę o różnych porach.
+  - `s_zaklady` (Środowisko): zakłady z rejestru PRTR i zakłady ryzyka poważnej awarii w promieniu 2 km, kody `nie`, `prtr`, `awaria`.
+  - `s_gornictwo` (Środowisko): teren górniczy, kody `nie`, `czynny`, `dawny`.
+  - `n_pozwolenia` (Sąsiedztwo): pozwolenia na budowę i zgłoszenia w sąsiedztwie z rejestru RWDZ GUNB, kody `nie`, `duze`.
+  - `b_swiadectwo` (Budynek): świadectwo charakterystyki energetycznej, kody `dobre`, `srednie`, `slabe`, `brak`. Progi EP przy kodach (100 i 200 kWh/m² rocznie) są orientacyjne, nie z przepisu, i tak są opisane.
+  - Kwoty we wszystkich nowych flagach są 0: nie mam zweryfikowanych kosztów, argumenty negocjacyjne są.
+- **Koszty zakupu** (`S.koszty`, karta w sekcji Cena w pełnym audycie, sekcja „Koszty zakupu” w raporcie pełnym): PCC liczy się z wybranego scenariusza (`PCC_OPC`: 2%, zwolnienie, VAT w cenie, 6%), a notariusza, opłaty sądowe, pośrednika, kredyt i remont wpisuje Paweł. Program nie podpowiada taksy notarialnej: maksymalne stawki zmieniły się 5.11.2026 (Dz.U. 2026 poz. 1370) i nowych kwot nie zweryfikowałem. Funkcje: `kosztyInit()`, `kosztyLicz()`, `kosztyCard()`, `kosztyRaport()`, `koszt()`.
+- **`research.js`: trzy nowe pozycje na liście źródeł**, z adresami podstawionymi pod nieruchomość. Sprawdzone 26.12.2026: mapy hałasu (`iip.ekoportal.gov.pl/geoserver/ows`, GetFeatureInfo w JSON, pola `db_low` i `db_high`; wynik dodatni w centrum Poznania; dane z rundy 2017, nowszej usługi krajowej nie znalazłem) i MIDAS PGI (`cbdgmapa.pgi.gov.pl/arcgis/rest/services/midas/MapServer/identify`, 6 warstw; wynik dodatni na złożu w Bytomiu). Wyszukiwarka RWDZ GUNB odpowiada, ale wyniki daje po wypełnieniu formularza, a rejestr PRTR zwracał 503, więc `PRZEGLADARKA_RE` łapie teraz także „gunb” i „prtr”.
+- Niezweryfikowane i tak oznaczone w tekstach: progi dopuszczalnego hałasu (flaga odsyła do rozporządzenia bez liczby), warunki zwolnienia z PCC i stawka 6%, usługa HTTP dla rejestru zakładów ryzyka awarii. Obszarów podtopień i dojazdów nie dodałem: pierwsze nie mają potwierdzonej usługi, drugie wymagają planera tras.
+- Kody i id istniejących pytań bez zmian, nowe są dopisane, więc stare audyty i eksporty importują się jak dawniej.
+- Sprawdzone: `node --check` (strona i `research.js`); test funkcjonalny 159 wywołań; round-trip; `test/research.js`; regresja importu wobec 4.3; `research.js start` na próbnym zleceniu z nowymi pytaniami (adres mapy hałasu z pakietu zwraca przedziały decybeli); karta kosztów i raport w przeglądarce.
+
+## 4.3 (26.12.2026)
+- **Raport końcowy w układzie tematycznym, z bocznym spisem sekcji.** Punktem odniesienia był przykładowy raport RentRay (rentray.pl/report/demo): numerowane sekcje w grupach, nagłówek z danymi oferty, kafle z najważniejszymi liczbami i znak stanu przy każdej sekcji. Dotąd raport szedł wagą wad (blokujące, do wyceny, bez zastrzeżeń, notatki), więc żeby zobaczyć wszystko o księdze albo o budynku, trzeba było czytać cztery miejsca.
+- Raport pełny: Podsumowanie (nagłówek oferty, werdykt, kafle: cena, cena na tle transakcji, wady blokujące, wady do negocjacji, punkty bez zastrzeżeń, sprawdzone, rozstrzygnięte, proponowana cena; „W skrócie”; najważniejsze kwestie przed decyzją) → Nieruchomość i oferta → Cena na tle rynku (tabela z rejestru i ustalenia sekcji Cena) → Wycena wad i propozycja ceny → po jednej sekcji na moduł (stan sprawdzenia, wady blokujące i do wyceny z kosztem, punkty bez zastrzeżeń, notatki) → Do zrobienia → Sprawdzone, bez rozstrzygnięcia → Podział pracy → Pismo negocjacyjne → Zapisy w umowie przedwstępnej → Źródła i zakres danych (nowa tabela: ile punktów sprawdzono z rejestrów, ile z dokumentów i oględzin, stan RCN, skan okolicy, skąd pochodzą odpowiedzi) z zastrzeżeniem.
+- Raport screeningu w tej samej powłoce: Podsumowanie z kaflami, Nieruchomość i oferta, Cena na tle rynku, Czerwone flagi, Do dopytania, Dopasowanie działki, Uwagi z researchu, Zakres i zastrzeżenie.
+- Nowe funkcje: `rapPowloka()` (spis i sekcje; sekcja bez treści nie dostaje numeru), `rapHero()`, `rapKafle()`, `rapOferta()`, `rapSkok()`, `rapZwin()`. Sekcję zwija kliknięcie w nagłówek; w druku spis znika, a zwinięte sekcje i tak się drukują. Na ekranie węższym niż 1100 px spis jest paskiem nad raportem.
+- Treść merytoryczna, obliczenia, pismo i kody bez zmian: te same zdania i tabele, w innym miejscu. Kolumna „Sekcja” w tabelach wad zniknęła, bo wady stoją teraz w sekcji swojego modułu. Liczbowego wskaźnika ryzyka 0–100 (jak w RentRay) celowo nie ma: przy niepełnym audycie udaje dokładność, a werdykt słowny z pokryciem („sprawdzone 7/71”) mówi to samo uczciwiej.
+- Sprawdzone: `node --check`; test funkcjonalny 159 wywołań; round-trip; `test/research.js`; regresja importu wobec 4.2; podgląd raportu pełnego i screeningu w przeglądarce przy 1024 i 1400 px.
+
 ## research.js (po 4.2, 29.11.2026)
 - **Dom sprzedawany jako wyodrębniony lokal bierze ceny z warstwy lokali RCN.** Przy domu w Czapurach (ul. Nad Potokiem, forma własności: lokal z udziałem w gruncie) `start` szukał w `ms:budynki` i znalazł 0 porównywalnych transakcji, także w całej okolicy z 12 miesięcy: bliźniaki i szeregowce sprzedane jako lokal rejestr trzyma w `ms:lokale`, a w warstwie budynków zostają większe budynki. Teraz warstwę lokali dostaje mieszkanie i dom, w którym `kw_forma` = `lokal` (z odpowiedzi albo z faktu „Forma własności: Wyodrębniony lokal…”). Na tym zleceniu: 42 porównywalne transakcje do 400 m, mediana 9 819 zł/m².
 - Sprawdzone: `node --check`, `node test/research.js`, `start` na zleceniu z Czapur.

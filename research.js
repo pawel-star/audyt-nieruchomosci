@@ -9,6 +9,7 @@
                              liczy flagi i zapisuje dane/wyniki-widok.js (strona wczytuje go sama)
      pokaz <run>             stan pakietów i odpowiedzi
      lista                   wszystkie przebiegi
+     model <id działki>      pobiera model pokrycia terenu (NMPT, NMT) do dane/modele/; `start` i `zapisz` robią to same
    Treść zadań, kody odpowiedzi i parser pochodzą z index.html (przez test/harness.js), więc format
    odpowiedzi jest ten sam, co przy wtyczce, i stare wklejki nadal działają.
    Dane leżą w dane/ (w .gitignore, repozytorium jest publiczne). */
@@ -20,6 +21,8 @@ const INDEX=path.join(ROOT,'index.html');
 const DANE=process.env.AUDYT_DANE||path.join(ROOT,'dane');   // AUDYT_DANE: inny katalog, używa go test
 const ROBOCZE=path.join(DANE,'robocze'), WYNIKI=path.join(DANE,'wyniki');
 const WIDOK=path.join(DANE,'wyniki-widok.js');
+const MODELE=path.join(DANE,'modele');
+const ILE_WYNIKOW=12;             // ile poprzednich wyników trzyma plik dla strony
 const SPRAWDZONE='27.11.2026';   // dzień, w którym usługi HTTP z listy niżej odpowiadały
 const MAX_W_PAKIECIE=5;
 
@@ -47,7 +50,7 @@ function kontekst(z){
   const t=fresh(INDEX);
   const d=z.dzialka||{}, o=z.oferta||{};
   const parcel=(d.id||d.lat!=null)?{id:d.id||'',lat:d.lat!=null?d.lat:undefined,lon:d.lon!=null?d.lon:undefined,
-    commune:d.gmina||'',county:d.powiat||'',region:d.obreb||'',area:d.pow||undefined}:null;
+    commune:d.gmina||'',county:d.powiat||'',region:d.obreb||'',area:d.pow||undefined,wkt:d.wkt||null}:null;
   t.run('S.meta.typ='+JSON.stringify(z.typ)+';S.tryb='+JSON.stringify(z.tryb)+';'
     +'Object.assign(S.meta,'+JSON.stringify({adres:z.adres||'',otodom:z.ogloszenie||'',dzialka:d.id||'',cena:o.cena||'',powDom:o.pow||'',
       powDzialka:o.powDzialka||'',rok:o.rok||'',rynekM2:o.rynekM2||''})+');'
@@ -64,8 +67,9 @@ function pytania(t,z){
   return z.pytania.map(id=>po[id]).filter(Boolean);
 }
 const uzyjScr=(z,c)=>(z.tryb==='screening'&&c.scr)?c.scr:(c.task||c.scr);
-// Ceny transakcyjne (RCN) idą przez WFS od 4.1, więc nie oznaczają pakietu jako przeglądarkowego.
-const PRZEGLADARKA_RE=/isok|powodz|powódź|osuwisk|sopo|e-mapa|geoportal powiatow|street view|zdjęcia|zdjecia|google maps/i;
+// Ceny transakcyjne (RCN) idą przez WFS od 4.1, a powódź przez usługę Hydroportalu od 4.5, więc nie oznaczają pakietu jako przeglądarkowego.
+// Od 4.4: wyszukiwarka RWDZ GUNB i rejestr PRTR nie mają potwierdzonej usługi HTTP, więc też idą przez przeglądarkę.
+const PRZEGLADARKA_RE=/osuwisk|sopo|e-mapa|geoportal powiatow|street view|zdjęcia|zdjecia|google maps|gunb|prtr/i;
 
 function zrodlaHttp(z){
   const d=z.dzialka||{};
@@ -75,6 +79,7 @@ function zrodlaHttp(z){
   const xy=lat!=null?`${f(lon)},${f(lat)}`:'<lon>,<lat>';
   const bbWfs=(r)=>(lat!=null?`${f(lat-r)},${f(lon-r*1.6)},${f(lat+r)},${f(lon+r*1.6)}`:'<lat-r>,<lon-r>,<lat+r>,<lon+r>')+',urn:ogc:def:crs:EPSG::4326';
   const gfi=(host,layers,fmt,r)=>`${host}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${layers}&QUERY_LAYERS=${layers}&INFO_FORMAT=${fmt}&CRS=EPSG:4326&BBOX=${bb(r)}&WIDTH=101&HEIGHT=101&I=50&J=50&STYLES=&FORMAT=image/png`;
+  const halas='DF4_8_AggRoad2017Lden:PL_a_AggRoad2017_Lden_polygon,DF4_8_AggRoad2017Lnight:PL_a_AggRoad2017_Lnight_Polygon,DF4_8_AggRail2017Lden:PL_a_AggRail2017_Lden_Polygon,DF4_8_AggRail2017Lnight:PL_a_AggRail2017_Lnight_Polygon,DF4_8_AggAir2017Lden:PL_a_Aggair2017_Lden,DF4_8_AggInd2017Lden:PL_a_AggInd2017_Lden_Polygon,DF4_8_MRoad2017Lden:PL_a_Mroad_Lden,DF4_8_MRoad2017Lnight:PL_a_Mroad_Lnight,DF4_8_MRail2017Lden:PL_a_Mrail_2017_Lden,DF4_8_Mair2017:PL_a_Mair_Maps2017_Lden';
   const gdos='GDOS:ParkiNarodowe,GDOS:Rezerwaty,GDOS:ParkiKrajobrazowe,GDOS:ObszaryChronionegoKrajobrazu,GDOS:ObszarySpecjalnejOchrony,GDOS:SpecjalneObszaryOchrony,GDOS:UzytkiEkologiczne,GDOS:ZespolyPrzyrodniczoKrajobrazowe';
   return `## Źródła przez HTTP (odpowiadały ${SPRAWDZONE}; adresy podstawione pod tę nieruchomość)
 Wywołuj je przez curl w Bash (\`curl -sL -m 40 "<adres>"\`). Odpowiedź czytaj jako tekst. Gdy usługa nie odpowiada, spróbuj raz jeszcze, potem zanotuj i idź dalej.
@@ -90,14 +95,20 @@ ${lat==null?'Współrzędnych nie ma w zleceniu: najpierw ustal je z adresu (Nom
    Pusta lista wyników = punkt poza formami ochrony. Otuliny też wychodzą (np. „Park Krajobrazowy … - otulina”), rozróżnij je w notatce. Przy większym promieniu (0,01°) zobaczysz sąsiedztwo.
 5. **Osuwiska (SOPO, PGI):** \`https://cbdgmapa.pgi.gov.pl/arcgis/rest/services/geozagrozenia/sopo_obszary/MapServer/identify?geometry=${xy}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=5&mapExtent=${lat!=null?`${f(lon-0.01)},${f(lat-0.01)},${f(lon+0.01)},${f(lat+0.01)}`:'<lon-0.01>,<lat-0.01>,<lon+0.01>,<lat+0.01>'}&imageDisplay=400,400,96&returnGeometry=false&f=json\`
    \`{"results":[]}\` = w tym punkcie nie ma osuwiska ani terenu zagrożonego. Sprawdź też tolerance=50 dla otoczenia. Pustą odpowiedź sprawdzono na terenie bez osuwisk; wynik dodatni nie był testowany, więc gdy coś wyjdzie, przepisz pola do notatki w całości.
-6. **Powódź (ISOK):** usługi HTTP nie udało się potwierdzić. Użyj przeglądarki: https://wody.isok.gov.pl/imap_isok/?gpmap=gpMZP (mapy zagrożenia powodziowego 10%, 1%, 0,2%). Tylko odczyt.
+6. **Powódź (Hydroportal ISOK), bez przeglądarki:** \`https://wody.isok.gov.pl/gprest/services/KZGW/MZP20_MapaOrientacyjna/MapServer/identify?geometry=${xy}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1&mapExtent=${lat!=null?`${f(lon-0.005)},${f(lat-0.005)},${f(lon+0.005)},${f(lat+0.005)}`:'<lon-0.005>,<lat-0.005>,<lon+0.005>,<lat+0.005>'}&imageDisplay=800,800,96&returnGeometry=false&f=json\`
+   Pole \`layerId\`: 3 = rzeki 10% (raz na 10 lat), 4 = rzeki 1%, 5 = rzeki 0,2%, 0 i 1 = morze 1% i 0,2%, 2, 6 i 7 = zalanie po zniszczeniu wału albo budowli piętrzącej. \`{"results":[]}\` = punkt poza strefami. Sprawdzone 26.12.2026: łąka nad Wartą w Poznaniu i Wisła w Warszawie dają strefy, Rakownia pusty wynik. Mapy obejmują wybrane rzeki, więc napisz w notatce, że o podtopienia warto zapytać sąsiadów. Przeglądarka (https://wody.isok.gov.pl/imap_kzgw/?gpmap=gpMZP) tylko wtedy, gdy usługa nie odpowiada.
 7. **Otoczenie z OpenStreetMap (Overpass):** POST na \`https://overpass-api.de/api/interpreter\` z nagłówkiem \`-A "audyt-nieruchomosci/1.0"\` (bez User-Agent odpowiada 406) i \`--data-urlencode 'data=[out:json][timeout:25];(node(around:3000,${lat!=null?f(lat):'<lat>'},${lat!=null?f(lon):'<lon>'})[landuse];way(around:3000,${lat!=null?f(lat):'<lat>'},${lat!=null?f(lon):'<lon>'})[highway~"motorway|trunk|primary"];);out center 50;'\`. Serwer bywa przeciążony (502): odczekaj i ponów raz.
 8. **Adres na współrzędne (Nominatim):** \`https://nominatim.openstreetmap.org/search?q=<adres>&format=json&limit=3\` z nagłówkiem User-Agent jak wyżej.
 9. **Ogłoszenie:** \`curl -sL -m 40 -A "Mozilla/5.0" "<link>"\`. Otodom oddaje stronę z danymi w JSON (\`__NEXT_DATA__\`): cena, metraż, rok, piętro, forma własności, opis. OLX odrzuca zwykłe zapytania, Facebook wymaga logowania: wtedy przeglądarka, a gdy i ona nie pomoże, napisz to w notatce.
 10. **Ceny transakcyjne (Rejestr Cen Nieruchomości, WFS GUGiK), bez przeglądarki.** Zadanie o cenach transakcyjnych wykonaj tą usługą zamiast klikać w mapę geoportalu. Lokale (segmenty i mieszkania sprzedane jako lokal z udziałem w gruncie): \`https://mapy.geoportal.gov.pl/wss/service/rcn?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms:lokale&COUNT=500&BBOX=${bbWfs(0.01)}\`
    Domy: to samo z \`TYPENAMES=ms:budynki\`, działki niezabudowane: \`ms:dzialki\`. W BBOX najpierw szerokość, potem długość, z dopiskiem \`urn:ogc:def:crs:EPSG::4326\`, inaczej wynik jest pusty. Odpowiedź to GML (XML), punkty w EPSG:2180. Pola: \`DOK_DATA\` (data aktu), \`TRAN_CENA_BRUTTO\`, \`TRAN_RODZAJ_TRANS\` (bierz \`wolnyRynek\`), \`TRAN_RODZAJ_RYNKU\`, \`LOK_POW_UZYT\` / \`BUD_POW_UZYT\`, \`NIER_POW_GRUNTU\`, \`NIER_PRAWO\`, \`LOK_ADRES\` / \`BUD_ADRES\`, \`LOK_FUNKCJA\`. Odległość od działki policz z punktu (środek działki z ULDK jest w tym samym układzie). Gdy wyniku jest mało, poszerz BBOX; gdy wraca równo 500 (limit COUNT), zawęź BBOX albo pobierz kolejną stronę z \`STARTINDEX=500\` (adres jest też w atrybucie \`next\` odpowiedzi). Przeglądarka (geoportal krajowy albo powiatu) tylko wtedy, gdy usługa nie odpowiada; gdy i ona zawiedzie, podaj ceny ofertowe z portali i zaznacz wprost, że to oferty, nie transakcje.
 11. **BIP gminy, zarządy dróg, GDDKiA, strony wspólnot i spółdzielni:** WebFetch albo curl. Szukaj w Google tylko przez WebSearch, nie przez przeglądarkę.
-12. **Zdjęcia elewacji, Street View, geoportale powiatowe, hydroportal:** wbudowana przeglądarka (Claude Browser), tylko odczyt. Pracuj w niej po jednej stronie naraz i zamykaj zakładki po sobie, bo inne pakiety mogą korzystać z tej samej przeglądarki.`;
+12. **Zdjęcia elewacji, Street View, geoportale powiatowe:** wbudowana przeglądarka (Claude Browser), tylko odczyt. Pracuj w niej po jednej stronie naraz i zamykaj zakładki po sobie, bo inne pakiety mogą korzystać z tej samej przeglądarki.
+13. **Strategiczne mapy hałasu (geoserver GIOŚ, runda 2017; odpowiadał 26.12.2026):** \`${gfi('https://iip.ekoportal.gov.pl/geoserver/ows',halas,'application/json',0.0005)}&FEATURE_COUNT=20\`
+   Zwraca GeoJSON z geometrią (długi): czytaj tylko \`id\` i \`properties\` każdego obiektu, np. przez \`| python3 -c "import sys,json; [print(f['id'],f['properties']) for f in json.load(sys.stdin)['features']]"\`. Pola \`db_low\` i \`db_high\` to przedział decybeli, nazwa warstwy w \`id\` mówi o źródle (Road, Rail, Air, Ind) i wskaźniku (Lden = LDWN, cała doba; Lnight = LN, noc). Warstwy \`Agg…\` obejmują aglomeracje, \`MRoad\`, \`MRail\`, \`Mair\` główne drogi, linie kolejowe i lotniska. Pusta lista \`features\` = punkt poza pasmami mapy, co nie oznacza ciszy: poza dużymi miastami i głównymi trasami map nie ma. Sprawdzono wynik dodatni w centrum Poznania (droga, 70–74 dB LDWN). Dane są z 2017 r.; nowszą mapę akustyczną miasta szukaj na jego geoportalu.
+14. **Tereny i obszary górnicze (MIDAS, PGI; odpowiadał 26.12.2026):** \`https://cbdgmapa.pgi.gov.pl/arcgis/rest/services/midas/MapServer/identify?geometry=${xy}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=5&mapExtent=${lat!=null?`${f(lon-0.01)},${f(lat-0.01)},${f(lon+0.01)},${f(lat+0.01)}`:'<lon-0.01>,<lat-0.01>,<lon+0.01>,<lat+0.01>'}&imageDisplay=400,400,96&returnGeometry=false&f=json\`
+   Warstwy: 0 złoża udokumentowane, 1 obszary górnicze, 2 tereny górnicze, 3 złoża wybilansowane, 4 archiwalne obszary górnicze, 5 archiwalne tereny górnicze. O terenie górniczym mówią warstwy 1, 2, 4 i 5; samo złoże (0, 3) nim nie jest. \`{"results":[]}\` = nic w tym punkcie. Sprawdzono wynik dodatni na złożu węgla w Bytomiu (warstwa 0).
+15. **Pozwolenia na budowę i zgłoszenia (RWDZ GUNB):** https://wyszukiwarka.gunb.gov.pl/ odpowiada, ale wyniki daje dopiero po wypełnieniu wyszukiwarki, więc przez przeglądarkę. To samo wyszukiwanie co odczyt mapy: niczego nie zapisujesz. Rejestr PRTR (https://prtr.gios.gov.pl/) 26.12.2026 zwracał błąd 503; gdy nie odpowiada, napisz to w notatce i nie wybieraj kodu.`;
 }
 function zasady(plikOdp){
   return `## Zasady
@@ -192,6 +203,7 @@ function start(arg){
     }
     if(rcn&&rcn.transakcje.length)pk.push({nazwa:'Dawne ogłoszenia sprzedanych '+(z.typ==='mieszkanie'?'mieszkań':'domów'),cs:[],rcnOgl:true,przegladarka:false});
   }
+  const modelInfo=modelSam(z,t);
   const zrodla=zrodlaHttp(z);
   const plan=[];
   pk.forEach((p,i)=>{
@@ -219,9 +231,58 @@ ${rcnTekst(rcn)}`;
   fs.writeFileSync(path.join(dir,'plan.json'),JSON.stringify(plan,null,1));
   console.log(`RUN: ${run}\nFOLDER: ${dir}\nNieruchomość: ${z.adres||'(bez adresu)'}${z.dzialka.id?' · działka '+z.dzialka.id:''} · ${z.typ==='mieszkanie'?'mieszkanie':'dom'} · ${z.tryb} · zakres: ${z.zakres||'?'}`);
   if(rcnInfo)console.log('Ceny transakcyjne (RCN): '+rcnInfo+(rcn?'\n  plik: '+path.join(dir,'rcn.json'):''));
+  if(modelInfo)console.log('Model terenu do cieni: '+modelInfo);
   console.log(`Zadań: ${cs.length}${brak.length?' (pominięte, nieznane w tej wersji aplikacji: '+brak.join(', ')+')':''}, pakietów: ${plan.length}\n`);
   plan.forEach(p=>console.log(`PAKIET ${p.nr}: ${p.nazwa} (${p.zadania} ${odm(p.zadania,'zadanie','zadania','zadań')}${p.przegladarka?', może wymagać przeglądarki':''})\n  zlecenie:  ${p.plik}\n  odpowiedź: ${p.odp}`));
   console.log(`\nDla każdego pakietu uruchom podagenta (general-purpose) z poleceniem:\n  „Przeczytaj w całości plik <zlecenie> i wykonaj wszystkie zadania z sekcji Zadania. Odpowiedź zapisz do pliku <odpowiedź> dokładnie w formacie z sekcji Format odpowiedzi. Nie pytaj o nic, nie zatrzymuj się, niczego nie zmieniaj w serwisach.”\nPakiet z dawnymi ogłoszeniami zapisuje tablicę JSON (ogloszenia-rcn.json), nie blok markdown. Pakiety bez przeglądarki puszczaj równolegle, te z przeglądarką najwyżej dwa naraz. Potem: node research.js zapisz ${run}`);
+}
+/* ---------- MODEL POKRYCIA TERENU (od 4.5) ----------
+   Usługa WCS GUGiK nie wysyła nagłówka CORS, więc strona nie pobierze jej sama i do 4.4 człowiek
+   pobierał result.asc i wskazywał go przyciskiem. Skrypt pobiera te same wycinki curlem, pakuje je
+   tak jak strona i zapisuje dane/modele/<działka>.js; otwarta strona wczytuje plik sama.
+   Gdy nowszy układ wysokości zwraca same zera, bierze starszy (Kronsztadt 86). */
+const plikModelu=id=>path.join(MODELE,String(id||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.js');
+function curl(url,sek){
+  const {execFileSync}=require('child_process');
+  for(let p=0;p<2;p++){try{const o=execFileSync('curl',['-sL','--fail','-m',String(sek||90),url],{encoding:'utf8',maxBuffer:64*1024*1024});if(o)return o;}catch(e){}}
+  return '';
+}
+function modelPobierz(t,pobierz){
+  pobierz=pobierz||curl;
+  const id=t.run('(S.parcel&&S.parcel.id)||""'); if(!id)throw new Error('brak identyfikatora działki');
+  if(!t.run('!!(S.parcel.wkt&&S.parcel.lat!=null)')){
+    const o=pobierz('https://uldk.gugik.gov.pl/?request=GetParcelById&id='+encodeURIComponent(id)+'&result=id,voivodeship,county,commune,region,parcel,geom_wkt&srid=4326',30);
+    const wkt=(o.match(/(SRID=4326;)?(MULTI)?POLYGON\s*\([^|\n]*\)/i)||[])[0];
+    if(wkt)t.run('S.parcel.wkt='+JSON.stringify(wkt)+';{const s=srodekDzialki();if(S.parcel.lat==null){S.parcel.lat=s.lat;S.parcel.lon=s.lon;}}');
+    else if(t.run('S.parcel.lat==null'))throw new Error('ULDK nie podał położenia działki '+id);
+  }
+  const wez=typ=>{
+    for(const uklad of ['','kron']){
+      const asc=pobierz(t.run('urlModelu('+JSON.stringify(typ)+','+JSON.stringify(uklad)+')'),90); if(!asc)continue;
+      t.ctx.__asc=asc;
+      const ok=t.run('(()=>{const g=parseAsc(__asc),s=srodekDzialki();if(!g||pustyModel(g.v))return "";const k=doPL92(s.lat,s.lon);if(komorka(g,k.E,k.N)<0)return "";'
+        +'return JSON.stringify({nc:g.nc,nr:g.nr,cs:g.cs,x0:g.x0,y0:g.y0,h:doB64(g.v),ts:new Date().toISOString()});})()');
+      if(ok)return {m:JSON.parse(ok),uklad};
+    }
+    return null;
+  };
+  const p=wez('nmpt'); if(!p)throw new Error('GUGiK nie zwrócił modelu z danymi');
+  const n=wez('nmt'), d=JSON.parse(t.run('JSON.stringify({lat:S.parcel.lat,lon:S.parcel.lon,wkt:S.parcel.wkt||""})'));
+  mk(MODELE);
+  const plik=plikModelu(id);
+  fs.writeFileSync(plik,'/* zapisane przez research.js, nie edytuj ręcznie */\nwindow.AUDYT_MODEL='+JSON.stringify(Object.assign({id},d,{uklad:p.uklad,nmpt:p.m,nmt:n&&n.m}))+';\n');
+  return {plik,info:'pobrany'+(p.uklad==='kron'?' w starszej wersji (nowsza nie ma tu danych)':'')+(n?', z modelem terenu':', bez modelu terenu')+'. Strona wczyta go sama.'};
+}
+/* wersja dla start i zapisz: nigdy nie przerywa researchu */
+function modelSam(z,t){
+  if(process.env.AUDYT_BEZ_RCN||z.typ==='mieszkanie')return '';
+  const id=t.run('(S.parcel&&S.parcel.id)||""'); if(!id)return '';
+  if(fs.existsSync(plikModelu(id)))return 'jest już na dysku';
+  try{return modelPobierz(t).info;}catch(e){return 'nie udało się ('+e.message+'). Ponowienie: node research.js model "'+id+'"';}
+}
+function model(id){
+  const t=fresh(INDEX); t.run('S.meta.typ="dom";S.parcel={id:'+JSON.stringify(id.trim())+'};');
+  const r=modelPobierz(t); console.log('Model terenu: '+r.info+'\nZAPISANE: '+r.plik);
 }
 /* ---------- CENY TRANSAKCYJNE (od 4.2) ----------
    Skrypt sam pobiera Rejestr Cen Nieruchomości (WFS GUGiK) przy `start`, liczy mediany,
@@ -357,6 +418,12 @@ function katalogRun(run){
   if(!fs.existsSync(dir))throw new Error('Nie ma przebiegu '+run+'. Lista: node research.js lista');
   return dir;
 }
+function poprzednieWyniki(){
+  if(!fs.existsSync(WIDOK))return [];
+  try{const w={}; require('vm').runInNewContext(fs.readFileSync(WIDOK,'utf8'),{window:w});
+    return [].concat(w.AUDYT_WYNIKI_INNE||[],w.AUDYT_WYNIKI||[]).filter(x=>x&&x.ts&&x.tekst);}
+  catch(e){console.log('UWAGA: nie odczytałem poprzednich wyników z '+WIDOK+' ('+e.message+').');return [];}
+}
 function zapisz(run,uwagi){
   const dir=katalogRun(run);
   const z=JSON.parse(fs.readFileSync(path.join(dir,'zlecenie.json'),'utf8'));
@@ -412,7 +479,13 @@ function zapisz(run,uwagi){
     klucz:{adres:z.adres||'',ogloszenie:z.ogloszenie||'',dzialka:z.dzialka.id||''},tekst,podsumowanie:pods};
   if(rcn)wynik.rcn=rcn;
   fs.writeFileSync(path.join(WYNIKI,run+'.md'),tekst);
-  fs.writeFileSync(WIDOK,'/* zapisane przez research.js, nie edytuj ręcznie */\nwindow.AUDYT_FOLDER='+JSON.stringify(ROOT)+';\nwindow.AUDYT_WYNIKI='+JSON.stringify(wynik)+';\n');
+  /* poprzednie wyniki zostają w pliku, żeby nie zginęły, zanim Paweł otworzy tamten audyt;
+     z jednego przebiegu trzymam tylko ostatni zapis. Zapis przez plik tymczasowy, bo strona czyta go na bieżąco. */
+  const inne=poprzednieWyniki().filter(w=>w.run!==run).slice(-ILE_WYNIKOW);
+  const tmp=WIDOK+'.tmp';
+  fs.writeFileSync(tmp,'/* zapisane przez research.js, nie edytuj ręcznie */\nwindow.AUDYT_FOLDER='+JSON.stringify(ROOT)+';\nwindow.AUDYT_WYNIKI='+JSON.stringify(wynik)+';\nwindow.AUDYT_WYNIKI_INNE='+JSON.stringify(inne)+';\n');
+  fs.renameSync(tmp,WIDOK);
+  const modelInfo=modelSam(z,t);
   console.log(`ZAPISANE: ${WIDOK}\nKopia: ${path.join(WYNIKI,run+'.md')}\n`);
   console.log(`Wczytano ${r.n} ${odm(r.n,'odpowiedź','odpowiedzi','odpowiedzi')}, ${r.notes} ${odm(r.notes,'notatkę','notatki','notatek')}${r.skipped?', pominięto '+r.skipped+' nierozpoznanych wartości':''}. Zmienione pytania: ${zmienione.length} z ${z.pytania.length}.`);
   if(r.pola.length)console.log('Z ogłoszenia: '+r.pola.join(', ')+(r.dzialka?'; działka '+r.dzialka:'')+(r.dopasowanie?'; dopasowanie: '+r.dopasowanie:''));
@@ -430,7 +503,8 @@ function zapisz(run,uwagi){
   if(rcn)console.log(`\nCENY TRANSAKCYJNE: ${rcn.porown.n} porównywalnych (${rcn.kryteria}), mediana ${rcn.porown.med||'—'} zł/m²`
     +(rcn.oferta.m2?`, oferta ${rcn.oferta.m2} zł/m² (${rcn.oferta.proc>0?'+':''}${rcn.oferta.proc}%)`:'')+(rcnUw?'; '+rcnUw:''));
   if(r.komentarz)console.log('\nPodsumowanie researchu: '+r.komentarz);
-  console.log('\nStrona audytu wczyta ten plik sama przy następnym otwarciu z dysku (odśwież index.html).');
+  if(modelInfo)console.log('\nModel terenu do cieni: '+modelInfo);
+  console.log('\nStrona audytu otwarta z dysku wczyta wynik sama w ciągu pół minuty, bez odświeżania. Gdy jest zamknięta, zrobi to przy otwarciu.');
 }
 /* Sam folder projektu dla strony otwartej z lokalnego serwera (http://127.0.0.1), zanim powstanie
    pierwszy plik wyników. Z file:// strona zna folder ze ścieżki, z http nie. Istniejącego pliku nie ruszam. */
@@ -463,9 +537,10 @@ function main(){
     else if(cmd==='zapisz'){if(!a[0])throw new Error('Podaj nazwę przebiegu (RUN).');const i=a.indexOf('--uwagi');zapisz(a[0],i>=0?a[i+1]:'');}
     else if(cmd==='pokaz'){if(!a[0])throw new Error('Podaj nazwę przebiegu.');pokaz(a[0]);}
     else if(cmd==='lista')lista();
+    else if(cmd==='model'){if(!a[0])throw new Error('Podaj identyfikator działki.');model(a[0]);}
     else if(cmd==='folder')folder();
-    else{console.log('Użycie: node research.js start <zlecenie.json> | zapisz <run> [--uwagi "…"] | pokaz <run> | lista | folder');process.exit(cmd?1:0);}
+    else{console.log('Użycie: node research.js start <zlecenie.json> | zapisz <run> [--uwagi "…"] | pokaz <run> | lista | model <id działki> | folder');process.exit(cmd?1:0);}
   }catch(e){console.error('BŁĄD: '+e.message);process.exit(1);}
 }
 if(require.main===module)main();
-module.exports={wczytajZlecenie,kontekst,pytania,pakiety,start,zapisz};
+module.exports={wczytajZlecenie,kontekst,pytania,pakiety,start,zapisz,modelPobierz,plikModelu};
