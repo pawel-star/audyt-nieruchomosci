@@ -65,7 +65,8 @@ function pytania(t,z){
 }
 const uzyjScr=(z,c)=>(z.tryb==='screening'&&c.scr)?c.scr:(c.task||c.scr);
 // Ceny transakcyjne (RCN) idą przez WFS od 4.1, więc nie oznaczają pakietu jako przeglądarkowego.
-const PRZEGLADARKA_RE=/isok|powodz|powódź|osuwisk|sopo|e-mapa|geoportal powiatow|street view|zdjęcia|zdjecia|google maps/i;
+// Od 4.4: wyszukiwarka RWDZ GUNB i rejestr PRTR nie mają potwierdzonej usługi HTTP, więc też idą przez przeglądarkę.
+const PRZEGLADARKA_RE=/isok|powodz|powódź|osuwisk|sopo|e-mapa|geoportal powiatow|street view|zdjęcia|zdjecia|google maps|gunb|prtr/i;
 
 function zrodlaHttp(z){
   const d=z.dzialka||{};
@@ -75,6 +76,7 @@ function zrodlaHttp(z){
   const xy=lat!=null?`${f(lon)},${f(lat)}`:'<lon>,<lat>';
   const bbWfs=(r)=>(lat!=null?`${f(lat-r)},${f(lon-r*1.6)},${f(lat+r)},${f(lon+r*1.6)}`:'<lat-r>,<lon-r>,<lat+r>,<lon+r>')+',urn:ogc:def:crs:EPSG::4326';
   const gfi=(host,layers,fmt,r)=>`${host}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${layers}&QUERY_LAYERS=${layers}&INFO_FORMAT=${fmt}&CRS=EPSG:4326&BBOX=${bb(r)}&WIDTH=101&HEIGHT=101&I=50&J=50&STYLES=&FORMAT=image/png`;
+  const halas='DF4_8_AggRoad2017Lden:PL_a_AggRoad2017_Lden_polygon,DF4_8_AggRoad2017Lnight:PL_a_AggRoad2017_Lnight_Polygon,DF4_8_AggRail2017Lden:PL_a_AggRail2017_Lden_Polygon,DF4_8_AggRail2017Lnight:PL_a_AggRail2017_Lnight_Polygon,DF4_8_AggAir2017Lden:PL_a_Aggair2017_Lden,DF4_8_AggInd2017Lden:PL_a_AggInd2017_Lden_Polygon,DF4_8_MRoad2017Lden:PL_a_Mroad_Lden,DF4_8_MRoad2017Lnight:PL_a_Mroad_Lnight,DF4_8_MRail2017Lden:PL_a_Mrail_2017_Lden,DF4_8_Mair2017:PL_a_Mair_Maps2017_Lden';
   const gdos='GDOS:ParkiNarodowe,GDOS:Rezerwaty,GDOS:ParkiKrajobrazowe,GDOS:ObszaryChronionegoKrajobrazu,GDOS:ObszarySpecjalnejOchrony,GDOS:SpecjalneObszaryOchrony,GDOS:UzytkiEkologiczne,GDOS:ZespolyPrzyrodniczoKrajobrazowe';
   return `## Źródła przez HTTP (odpowiadały ${SPRAWDZONE}; adresy podstawione pod tę nieruchomość)
 Wywołuj je przez curl w Bash (\`curl -sL -m 40 "<adres>"\`). Odpowiedź czytaj jako tekst. Gdy usługa nie odpowiada, spróbuj raz jeszcze, potem zanotuj i idź dalej.
@@ -97,7 +99,12 @@ ${lat==null?'Współrzędnych nie ma w zleceniu: najpierw ustal je z adresu (Nom
 10. **Ceny transakcyjne (Rejestr Cen Nieruchomości, WFS GUGiK), bez przeglądarki.** Zadanie o cenach transakcyjnych wykonaj tą usługą zamiast klikać w mapę geoportalu. Lokale (segmenty i mieszkania sprzedane jako lokal z udziałem w gruncie): \`https://mapy.geoportal.gov.pl/wss/service/rcn?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms:lokale&COUNT=500&BBOX=${bbWfs(0.01)}\`
    Domy: to samo z \`TYPENAMES=ms:budynki\`, działki niezabudowane: \`ms:dzialki\`. W BBOX najpierw szerokość, potem długość, z dopiskiem \`urn:ogc:def:crs:EPSG::4326\`, inaczej wynik jest pusty. Odpowiedź to GML (XML), punkty w EPSG:2180. Pola: \`DOK_DATA\` (data aktu), \`TRAN_CENA_BRUTTO\`, \`TRAN_RODZAJ_TRANS\` (bierz \`wolnyRynek\`), \`TRAN_RODZAJ_RYNKU\`, \`LOK_POW_UZYT\` / \`BUD_POW_UZYT\`, \`NIER_POW_GRUNTU\`, \`NIER_PRAWO\`, \`LOK_ADRES\` / \`BUD_ADRES\`, \`LOK_FUNKCJA\`. Odległość od działki policz z punktu (środek działki z ULDK jest w tym samym układzie). Gdy wyniku jest mało, poszerz BBOX; gdy wraca równo 500 (limit COUNT), zawęź BBOX albo pobierz kolejną stronę z \`STARTINDEX=500\` (adres jest też w atrybucie \`next\` odpowiedzi). Przeglądarka (geoportal krajowy albo powiatu) tylko wtedy, gdy usługa nie odpowiada; gdy i ona zawiedzie, podaj ceny ofertowe z portali i zaznacz wprost, że to oferty, nie transakcje.
 11. **BIP gminy, zarządy dróg, GDDKiA, strony wspólnot i spółdzielni:** WebFetch albo curl. Szukaj w Google tylko przez WebSearch, nie przez przeglądarkę.
-12. **Zdjęcia elewacji, Street View, geoportale powiatowe, hydroportal:** wbudowana przeglądarka (Claude Browser), tylko odczyt. Pracuj w niej po jednej stronie naraz i zamykaj zakładki po sobie, bo inne pakiety mogą korzystać z tej samej przeglądarki.`;
+12. **Zdjęcia elewacji, Street View, geoportale powiatowe, hydroportal:** wbudowana przeglądarka (Claude Browser), tylko odczyt. Pracuj w niej po jednej stronie naraz i zamykaj zakładki po sobie, bo inne pakiety mogą korzystać z tej samej przeglądarki.
+13. **Strategiczne mapy hałasu (geoserver GIOŚ, runda 2017; odpowiadał 26.12.2026):** \`${gfi('https://iip.ekoportal.gov.pl/geoserver/ows',halas,'application/json',0.0005)}&FEATURE_COUNT=20\`
+   Zwraca GeoJSON z geometrią (długi): czytaj tylko \`id\` i \`properties\` każdego obiektu, np. przez \`| python3 -c "import sys,json; [print(f['id'],f['properties']) for f in json.load(sys.stdin)['features']]"\`. Pola \`db_low\` i \`db_high\` to przedział decybeli, nazwa warstwy w \`id\` mówi o źródle (Road, Rail, Air, Ind) i wskaźniku (Lden = LDWN, cała doba; Lnight = LN, noc). Warstwy \`Agg…\` obejmują aglomeracje, \`MRoad\`, \`MRail\`, \`Mair\` główne drogi, linie kolejowe i lotniska. Pusta lista \`features\` = punkt poza pasmami mapy, co nie oznacza ciszy: poza dużymi miastami i głównymi trasami map nie ma. Sprawdzono wynik dodatni w centrum Poznania (droga, 70–74 dB LDWN). Dane są z 2017 r.; nowszą mapę akustyczną miasta szukaj na jego geoportalu.
+14. **Tereny i obszary górnicze (MIDAS, PGI; odpowiadał 26.12.2026):** \`https://cbdgmapa.pgi.gov.pl/arcgis/rest/services/midas/MapServer/identify?geometry=${xy}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=5&mapExtent=${lat!=null?`${f(lon-0.01)},${f(lat-0.01)},${f(lon+0.01)},${f(lat+0.01)}`:'<lon-0.01>,<lat-0.01>,<lon+0.01>,<lat+0.01>'}&imageDisplay=400,400,96&returnGeometry=false&f=json\`
+   Warstwy: 0 złoża udokumentowane, 1 obszary górnicze, 2 tereny górnicze, 3 złoża wybilansowane, 4 archiwalne obszary górnicze, 5 archiwalne tereny górnicze. O terenie górniczym mówią warstwy 1, 2, 4 i 5; samo złoże (0, 3) nim nie jest. \`{"results":[]}\` = nic w tym punkcie. Sprawdzono wynik dodatni na złożu węgla w Bytomiu (warstwa 0).
+15. **Pozwolenia na budowę i zgłoszenia (RWDZ GUNB):** https://wyszukiwarka.gunb.gov.pl/ odpowiada, ale wyniki daje dopiero po wypełnieniu wyszukiwarki, więc przez przeglądarkę. To samo wyszukiwanie co odczyt mapy: niczego nie zapisujesz. Rejestr PRTR (https://prtr.gios.gov.pl/) 26.12.2026 zwracał błąd 503; gdy nie odpowiada, napisz to w notatce i nie wybieraj kodu.`;
 }
 function zasady(plikOdp){
   return `## Zasady
