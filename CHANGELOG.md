@@ -1,5 +1,19 @@
 # Historia zmian
 
+## 4.7 (26.12.2026)
+- **Dopiski z dysku.** Strona czyta `dane/dopiski.js` i dopisuje ustalenia do audytu tej samej nieruchomości (`przyjmijDopiski()`). Niczego nie zastępuje: notatka dostaje akapit z datą, a odpowiedź wchodzi tylko tam, gdzie jej nie było. Przed zmianą zapisuje kopię w `audyt_kopia_dopisek` (bez modeli terenu). Karta na Starcie wymienia punkty i ma przycisk „Cofnij dopisek”, który zostawia późniejsze zmiany.
+- Nowe pytanie `b_kominek` (Budynek): czy w kominku albo piecu wolno palić według uchwały antysmogowej, kody `nd`, `tak`, `nie`. Bez kwoty, bo nie mam zweryfikowanych cen.
+- Pozostałe kody i id bez zmian. Test: `test/dopiski.js`.
+
+## 4.6 (26.12.2026)
+- **Raport mówi, co jest nie tak, ile to waży i ile z tego wolno odjąć od ceny.** Dotąd każda żółta flaga z widełkami szła do sumy, więc sam materiał dachu albo brak dokumentu dawał „koszt w zasadzie pewny”. Od teraz każda flaga ma rodzaj (`OCENY`, `ocena()`): warunek umowy, potwierdzona wada, podejrzenie do sprawdzenia albo cecha, której nie warto podnosić. Do ceny wchodzą tylko potwierdzone wady. Widełki podejrzeń idą do `pmin` i `pmax`.
+- Nowa sekcja raportu „Co jest nie tak i ile to waży”: najnowszy fragment notatki, waga, kwota z jej źródłem i następny krok. Ten sam układ mają sekcje obszarów. Krytyczne niesprawdzone punkty raport wymienia z nazwy.
+- Pismo negocjacyjne powołuje się tylko na potwierdzone wady, a o brakujące dokumenty prosi w osobnej liście, bez kwot.
+- **Otulina parku krajobrazowego ma własny kod `otulina`.** Wcześniej miała wspólny kod z rezerwatem i wychodziła z niej wada blokująca. `migruj()` poprawia zapisane audyty, gdy notatka mówi o otulinie parku krajobrazowego i nie wspomina rezerwatu ani parku narodowego.
+- Brak planu miejscowego przy stojącym domu nie jest już argumentem do ceny, a opis uwzględnia uchwalony plan ogólny.
+- Pozostałe kody i id bez zmian. Kwoty w widełkach są te same co wcześniej i nadal są typowe, nie wyliczone dla konkretnego domu.
+- Test: `test/ocena.js`.
+
 ## 4.5 (26.12.2026)
 - **Model pokrycia terenu (`result.asc`) pobiera się i wczytuje sam.** Dotąd trzeba było pobrać plik z GUGiK i wskazać go przyciskiem przy każdym domu. Teraz `research.js start` (a gdy numer działki ustalił dopiero research, `zapisz`) pobiera NMPT i NMT, w razie samych zer bierze starszą wersję modelu i zapisuje `dane/modele/<działka>.js`. Strona wczytuje go tylko do działki o tym samym numerze. Bez researchu: przycisk „Pobierz model przez Claude Code” na karcie słońca albo `node research.js model <id działki>`. Ręczne wczytanie zostaje jako droga zapasowa.
 - **Wyniki researchu wchodzą do otwartej strony bez odświeżania.** Strona zagląda do pliku wyników co 20 sekund i po powrocie do karty, z przerwą na czas pisania.
