@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 4.9 (26.12.2026)
+- **Negocjacje wypełniają się same.** Na górze zakładki i w sekcji raportu o cenie jest plan rozmowy (`negPlan()`): gdzie jesteś z ceną, co masz potwierdzone, co jest warunkiem umowy, co da kwotę dopiero po sprawdzeniu i jaki z tego wniosek. Kwotę ma tylko to, co potwierdzone.
+- Nowe pole „Ostatnia cena od sprzedającego” (`S.neg.cenaSprz`). Gdy jest wypełnione, obniżka, trzy ceny, porównanie z rynkiem i pismo liczą się od niej (`cenaTeraz()`), a nie od ceny z ogłoszenia. Odpowiedź „powyżej rynku” przestaje być wadą, gdy cena po rozmowach zeszła do poziomu porównania.
+- Różnica wobec rynku wchodzi do sumy sama. Pozycje bez kwoty są zwinięte w grupy: do sprawdzenia, warunki umowy, słabe argumenty, notatki.
+- **Braki mają wagę i wykonawcę.** Sekcja „Do zrobienia: co sam, a co specjalista” (`planSprawdzen()`, także w screeningu) zbiera punkty niesprawdzone, sprawdzane bez odpowiedzi i ustalenia do potwierdzenia. Dzieli je na „sprawdzisz sam” i na specjalistów (`SPECE`, `KTO`), a przy każdym specjaliście ocenia, czy warto go brać.
+- Dopisek z dysku może wypełnić puste pola `neg.cenaSprz` i `meta.rynekM2` razem z opisem źródła.
+
 ## 4.8 (26.12.2026)
 - **Ponowny research nie gubi ustaleń.** Nowe wyniki zastępowały całe notatki. Teraz akapity zaczynające się od daty `[dd.mm.rrrr]` i notatki wpisane ręcznie zostają pod nową treścią (`zachowajStarsze()`). Wynik bez rozstrzygnięcia nie kasuje odpowiedzi ręcznej ani tej z dopisku. Inna odpowiedź nadal wchodzi i jest na karcie z przyciskiem „Przywróć”.
 - Przed wczytaniem wyników strona zapisuje kopię audytu w `audyt_kopia_wyniki` (bez modeli terenu).

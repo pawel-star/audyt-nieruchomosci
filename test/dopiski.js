@@ -26,4 +26,16 @@ ok('ręczna notatka i dopisek zostają',/moja notatka/.test(t.run('S.n.b_dach'))
 ok('odpowiedź z dopisku nie znika',t.run('S.a.kw_hipoteka')==='nie');
 ok('zostaje tylko część z datą',/nowe o oknach\n\n\[15\.12\.2026\] ustalenie$/.test(t.run('S.n.b_okna'))&&!/stary research/.test(t.run('S.n.b_okna')));
 ok('jest kopia sprzed wyników',!!t.store.audyt_kopia_wyniki);
+// od 4.9: cena po rozmowach, plan rozmowy, braki z wykonawcą
+t=nowy('Dom A');t.run("S.meta.cena='750000';S.meta.powDom='80';S.a.c_rcn='powyzej';S.a.b_kominek='nie';S.a.b_instalacje='czesc'");
+t.ctx.window.AUDYT_DOPISKI=[{id:'t2',ts:'2026-12-26T20:00:00Z',klucz:{adres:'Dom A'},wpisy:[],neg:{cenaSprz:'680000',cenaSprzOpis:'mail'},meta:{rynekM2:'8500',rynekOpis:'jedna transakcja',cena:'1'}}];
+ok('dopisek wypełnia puste pola ceny',t.run('przyjmijDopiski()')&&t.run('cenaTeraz()')===680000&&t.run('S.meta.rynekOpis')==='jedna transakcja'&&t.run('S.meta.cena')==='750000');
+ok('po obniżce cena przestaje być wadą',t.run("flagsAll().some(f=>f.cid==='c_rcn'&&f.lv==='green')"));
+ok('plan rozmowy bez zmyślonej kwoty',/zszedł już o 70.000 zł/.test(t.run('negPlan()'))&&/nie podawaj jeszcze nowej ceny/.test(t.run('negPlan()'))&&t.run('negSuma()')===0);
+ok('braki: elektryk i kominiarz, z oceną',/Elektryk[^<]*: warto/.test(t.run("planSprawdzen(allChecks().filter(c=>c.type!=='info'),flagsAll())"))&&/Kominiarz/.test(t.run("planSprawdzen(allChecks().filter(c=>c.type!=='info'),flagsAll())")));
+t.run("cofnijDopisek('t2')");ok('cofnięcie zdejmuje cenę i stawkę',t.run('cenaTeraz()')===750000&&!t.run('S.meta.rynekM2')&&!t.run('S.meta.rynekOpis'));
+t=nowy('Dom A');t.run("S.meta.cena='750000';S.meta.powDom='80';S.meta.rynekM2='9000';S.neg={cenaSprz:'700000'}");
+ok('własna cena i stawka zostają',!t.run('przyjmijDopiski()')||(t.run('cenaTeraz()')===700000&&t.run('S.meta.rynekM2')==='9000'&&!t.run('S.meta.rynekOpis')));
+t=nowy('Dom A');t.run("S.meta.cena='800000';S.meta.powDom='80';S.meta.rynekM2='8000'");
+ok('różnica wobec rynku wchodzi sama',t.run('negSuma()')===96000&&/Zacznij od/.test(t.run('negPlan()')));
 console.log(err?err+' błędów':'dopiski.js: OK');process.exit(err?1:0);

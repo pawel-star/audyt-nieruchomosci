@@ -37,6 +37,7 @@ Kolejność w `index.html`:
    - `R()`, `Y()`, `G()` — konstruktory flag; `$`, `esc`, `fmt`, `zl`, `dist` — narzędzia
    - `TYPY`, `typNier()`, `dlaTypu()`, `nazwaLokalu()`, `allChecksRaw()` — rodzaj nieruchomości (pytania i moduły z polem `typ`); `TRYBY`, `wTrybie()`, `checksTrybu()`, `modulyTrybu()` — zakres pytań w trybie (`wTrybie` zawiera już filtr rodzaju)
    - `przyjmijDopiski()` (od 4.7): `dane/dopiski.js` dopisuje do audytu bez nadpisywania; gdy chcesz uzupełnić istniejący audyt, użyj tego, a nie pliku wyników, bo wyniki zastępują notatki. Każdy dopisek ma niepowtarzalne `id`, a notatka zaczyna się od `[dd.mm.rrrr]` i podaje źródło
+   - `cenaTeraz()`, `negPlan()`, `planSprawdzen()` z tablicami `KTO` i `SPECE` (od 4.9): plan rozmowy i podział braków na „sam” i „specjalista”. Nowe pytanie dopisz do `KTO`, jeśli nie sprawdza się go samemu; kwot usług nie podawaj bez źródła i daty
    - `OCENY`, `ocena(f)` (od 4.6): rodzaj flagi (`stop`, `koszt`, `spr`, `info`), waga, krok. Do ceny i do pisma idzie tylko `koszt`; przy nowej fladze dopisz wpis, inaczej żółta z kwotą liczy się jako potwierdzony koszt
    - `flagsAll(core)`, `modFlagLevel()`, `paintBar()` — logika flag i podsumowania
    - **`const M = [...]`** — moduły i pytania, największy blok; `m10` (Blok) tylko dla mieszkania, `m1` i `m6` tylko dla domu

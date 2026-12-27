@@ -492,7 +492,7 @@ function note(k,v){ S.n[k]=v; if(v&&v.trim())mark(k,'reczne'); save(); paintBar(
 /* ============================================================
    TOŻSAMOŚĆ APLIKACJI
    ============================================================ */
-const APP={name:'Audyt Nieruchomości', ver:'4.8', data:'grudzień 2026',
+const APP={name:'Audyt Nieruchomości', ver:'4.9', data:'grudzień 2026',
   prawo:'stan prawny: sierpień 2026'};
 
 /* ============================================================
@@ -863,7 +863,7 @@ function przyjmijDopiski(){
   if(!Array.isArray(l))return false;
   l.forEach(d=>{
     if(!d||!d.id||!Array.isArray(d.wpisy)||(S.dopiski&&S.dopiski[d.id])||!S.tryb||!wynikiPasuja(d))return;
-    const przed={a:Object.assign({},S.a),n:Object.assign({},S.n),s:Object.assign({},S.s),d:Object.assign({},S.dopiski)};
+    const przed={a:Object.assign({},S.a),n:Object.assign({},S.n),s:Object.assign({},S.s),d:Object.assign({},S.dopiski),m:JSON.stringify([S.meta,S.neg||null])};
     try{const k=Object.assign({},S);delete k.nmpt;delete k.nmt;
       localStorage.setItem('audyt_kopia_dopisek',JSON.stringify({ts:new Date().toISOString(),dopisek:d.id,stan:k}));}catch(e){return;}
     const w=[];
@@ -875,10 +875,16 @@ function przyjmijDopiski(){
       const z={id:x.id,s:S.s[x.id]||null}; if(kod){z.a=kod;z.bylo=S.a[x.id]==null?null:S.a[x.id];S.a[x.id]=kod;} if(dod){z.n=dod;S.n[x.id]=st+dod;}
       mark(x.id,'dopisek',d.ts); w.push(z);
     });
-    S.dopiski=Object.assign({},S.dopiski,{[d.id]:{ts:d.ts,zrodlo:d.zrodlo||'',w}});
+    /* pola poza pytaniami: tylko dozwolone i tylko puste; opis wchodzi razem ze swoją liczbą */
+    const pola=[], DOZW={neg:['cenaSprz','cenaSprzOpis'],meta:['rynekM2','rynekOpis']};
+    Object.keys(DOZW).forEach(g=>{const o=d[g]; if(!o||typeof o!=='object')return; if(g==='neg')negInit();
+      DOZW[g].forEach(k=>{ if(o[k]==null||o[k]==='')return;
+        const baza={cenaSprzOpis:'cenaSprz',rynekOpis:'rynekM2'}[k], opis=!!baza;
+        if(opis?pola.some(x=>x[0]===g&&x[1]===baza):(S[g][k]==null||S[g][k]==='')){S[g][k]=String(o[k]);pola.push([g,k,String(o[k])]);}});});
+    S.dopiski=Object.assign({},S.dopiski,{[d.id]:{ts:d.ts,zrodlo:d.zrodlo||'',w,pola}});
     save();
     let ok=false; try{ok=JSON.stringify(JSON.parse(localStorage.getItem('audyt_v1')).dopiski)===JSON.stringify(S.dopiski);}catch(e){}
-    if(!ok){S.a=przed.a;S.n=przed.n;S.s=przed.s;S.dopiski=przed.d;return;}
+    if(!ok){S.a=przed.a;S.n=przed.n;S.s=przed.s;S.dopiski=przed.d;const m=JSON.parse(przed.m);S.meta=m[0];if(m[1])S.neg=m[1];else delete S.neg;return;}
     bylo=true;
   });
   return bylo;
@@ -891,13 +897,14 @@ function cofnijDopisek(id){
     if(z.n&&S.n[z.id]){const t=S.n[z.id].replace(z.n,()=>'');if(t.trim())S.n[z.id]=t;else delete S.n[z.id];}
     if(S.s[z.id]&&S.s[z.id].src==='dopisek'){if(z.s)S.s[z.id]=z.s;else delete S.s[z.id];}
   });
+  (d.pola||[]).forEach(x=>{if(S[x[0]]&&S[x[0]][x[1]]===x[2])delete S[x[0]][x[1]];});
   S.dopiski[id]={ts:d.ts,zrodlo:d.zrodlo,w:[],cofniete:true,ukryte:true}; save(); render();
 }
 function dopiskiCard(){
-  const l=Object.keys(S.dopiski||{}).filter(k=>!S.dopiski[k].ukryte&&S.dopiski[k].w.length);
+  const l=Object.keys(S.dopiski||{}).filter(k=>!S.dopiski[k].ukryte&&(S.dopiski[k].w.length||(S.dopiski[k].pola||[]).length));
   return l.map(k=>{const d=S.dopiski[k], o=d.w.filter(z=>z.a).length;
     return `<div class="msg info" style="margin:0 0 9px"><b>Dopisałem ustalenia: ${esc(d.zrodlo||'z dysku')} (${esc(dataPl(d.ts))}).</b>
-      Punktów: ${d.w.length}, w tym nowych odpowiedzi: ${o}. Wcześniejsze odpowiedzi i notatki zostały bez zmian.
+      ${d.w.length?`Punktów: ${d.w.length}, w tym nowych odpowiedzi: ${o}.`:''} ${(d.pola||[]).some(x=>x[1]==='cenaSprz')?'Ostatnia cena od sprzedającego: '+esc(fmt(+d.pola.find(x=>x[1]==='cenaSprz')[2]))+' zł.':''} ${(d.pola||[]).some(x=>x[1]==='rynekM2')?'Stawka do porównania: '+esc(fmt(+d.pola.find(x=>x[1]==='rynekM2')[2]))+' zł/m².':''} Wcześniejsze odpowiedzi i notatki zostały bez zmian.
       <div style="margin-top:6px;font-size:12.5px">${d.w.map(z=>{const c=allChecksRaw().find(q=>q.id===z.id);return c?esc(c.q):'';}).filter(Boolean).join('<br>')}</div>
       <button class="btn sm sec" style="margin-top:8px" onclick="S.dopiski['${esc(k)}'].ukryte=true;save();render()">Rozumiem</button>
       <button class="btn sm sec" style="margin:8px 0 0 6px" onclick="cofnijDopisek('${esc(k)}')">Cofnij dopisek</button></div>`;}).join('');
@@ -1819,7 +1826,7 @@ function ileKom(x){
   if(moja)return moja;
   if(wyc&&(wyc.min||wyc.max))return '<b>'+widelki(wyc.min,wyc.max)+'</b><br><small>wycena wg cen regionu</small>';
   if(x.cid==='c_rcn'){const r=rynek();return r&&r.roznica>0?'<b>'+fmt(r.nadwyzka)+' zł</b><br><small>różnica wobec '+fmt(r.stawka)+' zł/m²</small>'
-    :'<b>do policzenia</b><br><small>wpisz stawkę za m² w sekcji Cena</small>';}
+    :r?'<b>0 zł</b><br><small>cena jest na poziomie porównania</small>':'<b>do policzenia</b><br><small>wpisz stawkę za m² w sekcji Start</small>';}
   if(x.cmax)return '<b>'+widelki(x.cmin,x.cmax)+'</b><br><small>typowe widełki programu, nie wycena tego domu</small>';
   if(x.r==='stop')return '<b>bez kwoty</b><br><small>to warunek umowy, nie rabat</small>';
   if(x.r==='koszt')return '<b>do wyceny</b><br><small>poproś wykonawcę o kwotę</small>';
@@ -1853,7 +1860,10 @@ function flagsAll(core){
   M.filter(dlaTypu).forEach(m=>m.checks.forEach(c=>{
     if(!c.flag||(core&&!c.core)||!dlaTypu(c))return;
     const v=S.a[c.id]; if(v==null||v===''||v==='?')return;
-    const f=c.flag(v); if(f)out.push(ocena({...f,mid:m.id,mname:m.name,cid:c.id,kod:v,q:c.q}));
+    let f=c.flag(v);
+    /* odpowiedź „powyżej rynku” dotyczyła ceny z ogłoszenia; po obniżce do poziomu porównania przestaje być wadą */
+    if(f&&c.id==='c_rcn'&&v==='powyzej'){const r=rynek();if(r&&r.proc<=3&&cenaTeraz()<(+S.meta.cena||0))f={lv:'green',t:'Cena po rozmowach na poziomie porównania',w:''};}
+    if(f)out.push(ocena({...f,mid:m.id,mname:m.name,cid:c.id,kod:v,q:c.q}));
   }));
   if(S.poi&&S.poi.list)S.poi.list.forEach(p=>{
     if(p.lv==='red'||p.lv==='yellow')out.push(ocena({lv:p.lv,t:p.n+' w odległości '+p.dtxt,w:p.w,cmin:0,cmax:0,
@@ -4390,7 +4400,7 @@ function decyzjaHtml(){
     <p class="lead" style="margin:8px 0 0">Poszerzenie zachowuje odpowiedzi, notatki, flagi i wyceny ze screeningu.
       Dochodzą pytania zaawansowane oraz sekcje Budynek i Wnętrze.</p>`;
 }
-function meta(k,v){S.meta[k]=v;save();paintBar();}
+function meta(k,v){S.meta[k]=v;if(k==='rynekM2')delete S.meta.rynekOpis;save();paintBar();}
 
 /* ---------- MAPA ---------- */
 let MAP=null;
@@ -5826,8 +5836,140 @@ function wycenNotatke(tekst){
 }
 
 /* ---------- ODNIESIENIE DO CEN RYNKOWYCH ---------- */
+/* ---------- KTO MA TO SPRAWDZIĆ (od 4.9) ----------
+   Każdy brak w raporcie dostaje wagę i wykonawcę: sam albo specjalista. Przy specjaliście raport ocenia,
+   czy warto go brać, na podstawie liczby i wagi punktów, które by załatwił. KTO: id pytania -> [kto, jak].
+   Brak wpisu znaczy „sam”, a opis bierze się z MODJAK dla modułu. */
+const SPECE={
+ insp:{n:'Inspektor budowlany',co:'Jedna wizyta załatwia wszystkie punkty z tej listy.',alt:'Dla jednego drobnego punktu nie warto. Obejrzyj to sam według wskazówek przy pytaniu.'},
+ el:{n:'Elektryk z uprawnieniami do pomiarów',co:'Mierzy instalację i wystawia protokół. Według cenauslug.pl pomiary w domu kosztują zwykle 400–900 zł (sprawdzone 26.12.2026).',alt:'Najpierw poproś sprzedającego o ostatni protokół z pomiarów.'},
+ kom:{n:'Kominiarz',co:'Ocenia przewody, wentylację i to, czy w kominku albo piecu wolno palić.',alt:'Najpierw poproś sprzedającego o ostatni protokół z przeglądu kominiarskiego.'},
+ not:{n:'Notariusz',co:'Notariusz, u którego podpiszesz umowę, ma obowiązek wyjaśnić jej skutki. Zadaj mu te pytania przed umową przedwstępną, a nie w dniu podpisu.',alt:''}
+};
+const MODJAK={m1:'Geoportal i własne oględziny działki.',m2:'Treść księgi w EKW, bezpłatnie po numerze księgi.',m3:'Geoportal gminy, BIP albo telefon do wydziału planowania.',
+ m4:'Dokumenty od sprzedającego i własne oględziny.',m4b:'Własne oględziny.',m5:'Umowy i faktury od sprzedającego oraz mapa uzbrojenia w Geoportalu.',m6:'Geoportal i pytanie do zarządcy drogi.',
+ m7:'Bezpłatne mapy publiczne wskazane przy pytaniu.',m8:'Wizyta o innej porze, rozmowa z sąsiadami, BIP gminy.',m9:'Rejestr cen w Geoportalu i pytania do pośrednika.',m10:'Zarządca albo wspólnota: zaświadczenia i uchwały.'};
+const KTO={
+ kw_isp:['not','Wpis odczytasz sam. Czy służebność obejmuje cały dojazd, oceni notariusz.'],
+ kw_wlasciciel:['not','Dokumenty spadkowe albo pełnomocnictwo pokaż notariuszowi przed umową przedwstępną.'],
+ kw_quoad:['not','Poproś sprzedającego o umowę i pokaż ją notariuszowi.'],
+ kw_powierzchnia:['sam','Porównaj dział I-O z Geoportalem. Przy różnicy zapytaj notariusza, czy trzeba sprostować księgę.'],
+ kw_zameldowani:['sam','Poproś sprzedającego o zaświadczenie z urzędu gminy.'],
+ kw_hipoteka:['sam','Dział IV księgi. Przy hipotece poproś o zaświadczenie banku z kwotą spłaty.'],
+ g_geo:['sam','Mapa geologiczna w serwisie PIG. Specjalista ma sens dopiero przy pęknięciach albo rozbudowie.'],
+ g_historia:['sam','Starsze ortofotomapy w Geoportalu.'],
+ b_pozwolenie:['sam','Poproś sprzedającego o dokumenty. Gdy ich nie ma, zapytaj w starostwie i w nadzorze budowlanym.'],
+ b_samowola:['insp','Porówna dom z projektem i mapą.'],
+ b_wilgoc:['insp','Zmierzy wilgotność ścian, czego sam nie zrobisz.'],
+ b_dach:['insp','Wejdzie na dach i na poddasze, oceni powłokę, obróbki i kominy.'],
+ b_termo:['insp','Oceni ocieplenie, najlepiej kamerą termowizyjną przy mrozie.'],
+ b_historia:['insp','Oceni, czy pęknięcia są czynne i czy naprawa usunęła przyczynę.'],
+ b_pokrycie:['sam','Materiał widać z ziemi. Stan oceni inspektor przy okazji dachu.'],
+ b_azbest:['sam','Eternit to szare faliste płyty. W razie wątpliwości potwierdzi inspektor.'],
+ b_swiadectwo:['sam','Poproś sprzedającego, musi je przekazać najpóźniej przy akcie.'],
+ b_ogrzewanie:['sam','Poproś o rachunki za ostatni rok.'],
+ b_instalacje:['el','Pomiary i protokół. Dopiero zły wynik uzasadnia rozmowę o koszcie.'],
+ b_wentylacja:['kom','Sprawdzi ciąg w kanałach.'],
+ b_kominek:['kom','Opinia i wycena filtra albo wymiany wkładu.'],
+ b_ekspert:['sam','To twoja decyzja. Ocena, czy warto, jest niżej przy inspektorze.'],
+ w_nosne:['insp','Wskaże ściany nośne, zanim zaplanujesz przebudowę.'],
+ d_zjazd:['sam','Zapytaj zarządcę drogi, czy zjazd jest w ewidencji.'],
+ n_plany:['sam','BIP gminy i strony zarządców dróg.'],
+ c_rcn:['sam','Rejestr cen w Geoportalu jest bezpłatny. Rzeczoznawca nie jest potrzebny do negocjacji.']
+};
+const WAGI_BRAK={3:'Ważne',2:'Średnie',1:'Mniej ważne'};
+const ktoSpr=id=>(KTO[id]||['sam',''])[0];
+function wagaBraku(c){
+  if(isCrit(c))return 3;
+  return Object.keys(OCENY).some(k=>(k===c.id||k.indexOf(c.id+'|')===0)&&OCENY[k].waga>=2)?2:1;
+}
+/* jedna lista braków: punkty niesprawdzone, sprawdzone bez odpowiedzi i ustalenia do potwierdzenia */
+function brakiLista(cs,flagi){
+  const out=[], ma={};
+  flagi.filter(f=>f.lv!=='green'&&(f.r==='stop'||f.r==='spr'||(f.r==='koszt'&&!f.cmin&&!(f.cid==='c_rcn'&&rynek())))).forEach(f=>{
+    if(String(f.cid).indexOf('poi_')===0)return;
+    ma[f.cid]=1; const c=cs.find(x=>x.id===f.cid);
+    out.push({id:f.cid,t:f.t,waga:f.waga,kto:ktoSpr(f.cid),jak:f.kr||(KTO[f.cid]||[])[1]||(c?MODJAK[c.mid]:'')||'',
+      stan:f.r==='stop'?'warunek umowy':f.r==='koszt'?'potwierdzone, bez wyceny':'podejrzenie do potwierdzenia',pmin:f.pmin||0,pmax:f.pmax||0});
+  });
+  cs.forEach(c=>{
+    if(ma[c.id]||c.type==='info'||rozstrzygniete(c))return;
+    out.push({id:c.id,t:c.q,waga:wagaBraku(c),kto:ktoSpr(c.id),jak:(KTO[c.id]||[])[1]||MODJAK[c.mid]||'',
+      stan:sprawdzone(c)?'sprawdzane, bez odpowiedzi':'nie sprawdzone',pmin:0,pmax:0});
+  });
+  return out.sort((a,b)=>b.waga-a.waga);
+}
+function ocenaSpeca(k,l){
+  const n=l.length, w=l.filter(x=>x.waga===3).length, pmax=l.reduce((s,x)=>s+x.pmax,0), pmin=l.reduce((s,x)=>s+x.pmin,0);
+  const ile=n+' '+odm(n,'punkt','punkty','punktów')+(w?', w tym '+w+' '+odm(w,'ważny','ważne','ważnych'):'');
+  const stawka=pmax?' Gdyby podejrzenia się potwierdziły, typowe koszty to '+widelki(pmin,pmax)+' (widełki programu, nie wycena tego domu).':'';
+  if(k==='not')return {warto:true,t:'warto',d:ile+'. '+SPECE[k].co};
+  if(w||n>=2||pmax>=10000)return {warto:true,t:'warto',d:ile+'. '+SPECE[k].co+stawka};
+  return {warto:false,t:'raczej nie warto osobno',d:ile+'. '+SPECE[k].alt};
+}
+function planSprawdzen(cs,flagi){
+  const l=brakiLista(cs,flagi); if(!l.length)return '';
+  const tab=x=>`<table class="rust"><tr><th>Co</th><th>Waga</th><th>Jak</th></tr>${x.map(b=>`<tr><td><b>${esc(b.t)}</b><br><small>${esc(b.stan)}</small></td>
+    <td style="white-space:nowrap">${WAGI_BRAK[b.waga]}</td><td style="min-width:220px">${esc(b.jak)}</td></tr>`).join('')}</table>`;
+  const sam=l.filter(b=>b.kto==='sam'), otw=b=>/^(nie spr|sprawdzane)/.test(b.stan), sw=sam.filter(b=>b.waga===3||!otw(b)), ss=sam.filter(b=>b.waga===2&&otw(b)), sm=sam.filter(b=>b.waga<2&&otw(b));
+  let h=`<p style="font-size:12.5px;color:#555">Lista obejmuje punkty niesprawdzone, sprawdzane bez odpowiedzi i ustalenia, które trzeba potwierdzić.
+    Waga mówi, czy brak może zatrzymać zakup albo zmienić cenę, czy tylko uzupełnia obraz.</p>`;
+  if(sam.length)h+=`<h3>Sprawdzisz sam (${sam.length})</h3>${sw.length?tab(sw):''}
+    ${ss.length?`<p style="font-size:12.5px"><b>Średnie (${ss.length}).</b> Nie zatrzymają zakupu, ale mogą dać argument do ceny albo ostrzec przed kosztem.<br>
+      <span style="color:#555">${ss.map(b=>esc(b.t)).join(' &middot; ')}</span></p>`:''}
+    ${sm.length?`<p style="font-size:12.5px"><b>Mniej ważne, przy okazji (${sm.length}).</b> Nie zatrzymają zakupu i nie zmienią ceny.<br>
+      <span style="color:#555">${sm.map(b=>esc(b.t)).join(' &middot; ')}</span></p>`:''}`;
+  Object.keys(SPECE).forEach(k=>{
+    const x=l.filter(b=>b.kto===k); if(!x.length)return;
+    const o=ocenaSpeca(k,x);
+    h+=`<h3>${SPECE[k].n}: ${o.t}</h3><p style="font-size:12.5px">${esc(o.d)}</p>${tab(x)}`;
+  });
+  return h;
+}
+/* ---------- NEGOCJACJE WYPEŁNIAJĄ SIĘ SAME (od 4.9) ----------
+   cenaTeraz(): ostatnia cena od sprzedającego, a gdy jej nie ma, cena z ogłoszenia. Wszystkie wyliczenia
+   w Negocjacjach i w raporcie idą od niej. negPlan() składa plan rozmowy z ocenionych ustaleń:
+   co jest potwierdzone, co jest warunkiem umowy, a co da kwotę dopiero po sprawdzeniu. */
+function cenaTeraz(){
+  const v=parseInt(String((S.neg&&S.neg.cenaSprz)||'').replace(/\D/g,''),10)||0;
+  return v||(+S.meta.cena||0);
+}
+function negPlan(){
+  const ogl=+S.meta.cena||0, cena=cenaTeraz(), pow=+S.meta.powDom||0, r=rynek(); if(!cena)return '';
+  const f=flagsAll().filter(x=>x.lv!=='green'), wg=k=>f.filter(x=>x.r===k).sort(wagaSort);
+  const rows=negRows(), suma=negSuma(), m2=v=>pow?' ('+fmt(v/pow)+' zł/m²)':'';
+  const kw=x=>{const w=rows.find(q=>q.key==='f:'+x.cid), s=w&&negState(w);return s&&s.on&&+s.kwota?+s.kwota:0;};
+  const li=a=>a.length?'<ul style="margin:4px 0 10px 18px;font-size:13px">'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'';
+  let h='<p style="font-size:13px;margin:0 0 6px"><b>Gdzie jesteś.</b> ';
+  if(ogl&&cena<ogl)h+='Cena z ogłoszenia: '+fmt(ogl)+' zł'+m2(ogl)+'. Ostatnia cena od sprzedającego: <b>'+fmt(cena)+' zł</b>'+m2(cena)
+    +(S.neg&&S.neg.cenaSprzOpis?', '+esc(S.neg.cenaSprzOpis):'')+'. Sprzedający zszedł już o '+fmt(ogl-cena)+' zł, czyli '+((ogl-cena)/ogl*100).toFixed(1).replace('.',',')+'%.';
+  else h+='Cena: <b>'+fmt(cena)+' zł</b>'+m2(cena)+'. Sprzedający jeszcze jej nie obniżył.';
+  h+='</p><p style="font-size:13px;margin:0 0 6px"><b>Na tle rynku.</b> ';
+  if(r){
+    const p=Math.round(r.proc);
+    h+='Porównanie: '+fmt(r.stawka)+' zł/m²'+(S.meta.rynekOpis?' ('+esc(S.meta.rynekOpis)+')':'')+'. ';
+    h+=p>5?'Cena jest o '+p+'% wyższa. Różnica na całej powierzchni to '+fmt(r.nadwyzka)+' zł i to twój najmocniejszy argument.'
+      :p<-5?'Cena jest już o '+Math.abs(p)+'% niższa. Ustal dlaczego, zanim poprosisz o więcej.'
+      :'Cena jest na poziomie porównania, więc argument rynkowy już nie działa. Dalszą obniżkę uzasadnią tylko potwierdzone wady.';
+  } else h+='Nie mam stawki z transakcji w okolicy, więc nie porównam ceny. Wpisz ją w sekcji Start albo uruchom research cen.';
+  h+='</p>';
+  const ko=wg('koszt').filter(x=>x.cid!=='c_rcn'), st=wg('stop'), sp=wg('spr').filter(x=>x.waga>=2), inf=wg('info');
+  if(ko.length)h+='<p style="font-size:13px;margin:0"><b>Co masz potwierdzone.</b></p>'+li(ko.map(x=>'<b>'+esc(x.t)+'</b>: '+(kw(x)?fmt(kw(x))+' zł':'jeszcze bez kwoty. '+esc(x.kr||'Poproś wykonawcę o wycenę.'))));
+  if(st.length)h+='<p style="font-size:13px;margin:0"><b>Warunki podpisania, nie rabat.</b></p>'+li(st.map(x=>'<b>'+esc(x.t)+'</b>'+(x.pr?': poproś o '+esc(x.pr)+'.':'.')));
+  if(sp.length)h+='<p style="font-size:13px;margin:0"><b>Co może dać kolejną obniżkę, gdy się potwierdzi.</b></p>'+li(sp.map(x=>{
+    const k=ktoSpr(x.cid);
+    return '<b>'+esc(x.t)+'</b>: '+(x.pmax?'typowo '+widelki(x.pmin,x.pmax):'kwota po sprawdzeniu')+'. Sprawdza: '+(k==='sam'?'ty':SPECE[k].n.toLowerCase())+'.';}));
+  if(inf.length)h+='<p style="font-size:13px;margin:0 0 8px"><b>Nie podnoś w rozmowie:</b> '+inf.map(x=>esc(x.t)).join(', ')+'.</p>';
+  const s3=sugCeny(cena,suma);
+  h+='<p style="font-size:13px;margin:0"><b>Wniosek.</b> '+(suma>0
+    ?'Potwierdzone pozycje dają '+fmt(suma)+' zł. Zacznij od '+fmt(s3.sugOferta)+' zł, celuj w '+fmt(s3.sugCel)+' zł i nie przekraczaj '+fmt(s3.sugGranica)+' zł.'
+    :'Na dziś nie masz potwierdzonej kwoty do odjęcia, więc nie podawaj jeszcze nowej ceny.'
+      +(ko.length||sp.length?' Najpierw: '+ko.concat(sp).slice(0,3).map(x=>esc((x.kr||x.t).split('. ')[0].replace(/\.$/,''))).join('; ')+'.':'')
+      +' Gdy wpiszesz wynik przy pozycji, ceny przeliczą się same.')+'</p>';
+  return '<div class="negplan">'+h+'</div>';
+}
 function rynek(){
-  const cena=+S.meta.cena||0, pow=+S.meta.powDom||0, stawka=+S.meta.rynekM2||0;
+  const cena=cenaTeraz(), pow=+S.meta.powDom||0, stawka=+S.meta.rynekM2||0;
   if(!cena||!pow||!stawka)return null;
   const nasza=cena/pow;
   const roznica=nasza-stawka;
@@ -5852,7 +5994,7 @@ function negRows(){
   const rows=[];
   flagsAll().forEach(f=>{
     if(f.lv==='green')return;
-    rows.push({key:'f:'+f.cid, typ:'wada', lv:f.lv, mid:f.mid, mname:f.mname,
+    rows.push({key:'f:'+f.cid, typ:'wada', r:f.r, lv:f.lv, mid:f.mid, mname:f.mname,
       tytul:f.t, opis:String(f.w).replace(/<[^>]+>/g,''),
       arg:f.arg||f.t, sugestia:f.cmin||0, max:f.cmax||0,
       skad:f.cmin?'dolna granica typowych widełek programu, nie wycena tego domu'
@@ -5916,7 +6058,7 @@ function negState(row){
   const n=negInit();
   if(n.items[row.key])return n.items[row.key];
   /* wady z wyceną wchodzą domyślnie, notatki czekają na twoją decyzję */
-  return {on: row.typ==='wada'&&row.sugestia>0, kwota: row.sugestia};
+  return {on: (row.typ==='wada'||row.typ==='rynek')&&row.sugestia>0, kwota: row.sugestia};
 }
 function negSet(key,pole,val){
   const n=negInit();
@@ -6054,7 +6196,7 @@ function ocenaCeny(cena,suma,r){
       +fmt(r.stawka)+' zł/m². Albo nieruchomość ma coś, czego statystyka nie widzi, albo warto zejść niżej.'};
 }
 function negPaint(){
-  const suma=negSuma(), cena=+S.meta.cena||0;
+  const suma=negSuma(), cena=cenaTeraz();
   const e=$('#negSuma'); if(e)e.textContent=fmt(suma)+' zł';
   const p=$('#negProc'); if(p)p.textContent=cena?((suma/cena*100).toFixed(1)+'% ceny ofertowej'):'';
   const c=$('#negCel'); if(c)c.textContent=cena?fmt(Math.max(0,cena-suma))+' zł':'—';
@@ -6087,7 +6229,7 @@ function negPaint(){
 
 function viewNeg(){
   negInit();
-  const cena=+S.meta.cena||0;
+  const cena=cenaTeraz();
   const rows=negRows();
   const suma=negSuma();
   const r=rynek();
@@ -6102,7 +6244,7 @@ function viewNeg(){
     .sort((a,b)=>(a.lv==='red'?0:1)-(b.lv==='red'?0:1));
   const {sugOferta,sugCel,sugGranica}=sugCeny(cena,suma);
   const proc = cena? suma/cena*100 : 0;
-  const ocena=ocenaCeny(cena,suma,r);
+  const ocena=suma?ocenaCeny(cena,suma,r):null;
 
   const wiersz=x=>{
     const st=negState(x);
@@ -6135,8 +6277,12 @@ function viewNeg(){
   $('#view').innerHTML=`
   <div class="card">
     <h2>Negocjacje</h2>
-    <p class="lead">Przy każdej pozycji proponuję kwotę i mówię, skąd ją wziąłem. Zmieniasz każdą według
-      własnego uznania, wyłączasz te, których nie chcesz podnosić, i dopisujesz swoje.</p>
+    <p class="lead">Plan rozmowy składa się sam z ustaleń audytu. Kwotę ma tylko to, co potwierdzone. Każdą pozycję niżej możesz zmienić albo wyłączyć.</p>
+    ${negPlan()}
+    <label class="f" style="margin-top:12px"><span>Ostatnia cena od sprzedającego (zł)</span>
+      <input type="text" inputmode="numeric" value="${S.neg.cenaSprz?esc(fmt(parseInt(String(S.neg.cenaSprz).replace(/\D/g,''),10)||0)):''}" placeholder="zostaw puste, jeśli obowiązuje cena z ogłoszenia"
+        onchange="negInit().cenaSprzOpis='';negField('cenaSprz',this.value);render()">
+      <small>${S.neg.cenaSprzOpis?esc(S.neg.cenaSprzOpis)+'. ':''}Od tej ceny liczę obniżkę i trzy ceny niżej.</small></label>
     ${!cena?`<div class="msg err">Nie podałeś ceny ofertowej. Wpisz ją w sekcji Start.</div>`:''}
     ${!r?`<div class="msg info">Podaj w sekcji <b>Cena</b> średnią stawkę transakcyjną w okolicy (zł/m²),
       a policzę, o ile ta oferta odbiega od rynku, i uwzględnię to jako osobną pozycję negocjacyjną.</div>`:''}
@@ -6168,14 +6314,18 @@ function viewNeg(){
     <p class="lead" style="margin-bottom:8px">Te audyt sam wycenił i włączył do obniżki. Odznacz te, których nie chcesz podnosić w rozmowie.</p>
     ${wadyWycenione.length?wadyWycenione.map(wiersz).join(''):'<div class="msg info">Żadna wykryta wada nie ma jeszcze policzonej kwoty — sprawdź sekcję niżej albo dokończ audyt.</div>'}
 
-    <h3>Pozostałe uwagi z audytu, bez wyceny (${wadyBezWyceny.length})</h3>
-    <p class="lead" style="margin-bottom:8px">Realne spostrzeżenia, ale bez gotowej kwoty w złotówkach: albo ustalasz cenę sam, albo znaczenie ma nie pieniądz, tylko sama decyzja o zakupie. Włączasz je do obniżki tylko wtedy, gdy sam wpiszesz kwotę.</p>
-    ${wadyBezWyceny.length?wadyBezWyceny.map(wiersz).join(''):'<div class="msg info">Wszystkie wykryte wady mają już policzoną kwotę.</div>'}
-
-    <h3>Z twoich notatek (${notatki.length})</h3>
-    <p class="lead" style="margin-bottom:8px">Rozpoznaję w notatkach typowe problemy i proponuję widełki.
-      Tam gdzie nie rozpoznałem, kwotę wpisujesz sam.</p>
-    ${notatki.length?notatki.map(wiersz).join(''):'<div class="msg info">Nie dodałeś jeszcze notatek. Pole notatki jest pod każdym pytaniem.</div>'}
+    ${wadyBezWyceny.some(x=>x.r==='koszt')?`<h3>Potwierdzone, czekają na wycenę (${wadyBezWyceny.filter(x=>x.r==='koszt').length})</h3>
+    <p class="lead" style="margin-bottom:8px">Wada jest pewna, brakuje tylko kwoty od wykonawcy. Po jej wpisaniu pozycja wejdzie do sumy.</p>
+    ${wadyBezWyceny.filter(x=>x.r==='koszt').map(wiersz).join('')}`:''}
+    ${[['spr','Czeka na sprawdzenie, dziś bez kwoty'],['stop','Warunki umowy, nie rabat'],['info','Słabe argumenty, lepiej nie podnosić']].map(([k,t])=>{
+      const l=wadyBezWyceny.filter(x=>x.r===k||(k==='info'&&!x.r));
+      return l.length?`<details class="wycbox" style="margin-top:12px;border-top:1px solid #2a2a2a;padding-top:10px">
+        <summary style="cursor:pointer;font-weight:600">${t} (${l.length})</summary>${l.map(wiersz).join('')}</details>`:'';}).join('')}
+    <details class="wycbox" style="margin-top:12px;border-top:1px solid #2a2a2a;padding-top:10px">
+      <summary style="cursor:pointer;font-weight:600">Notatki z audytu (${notatki.length}), do ręcznego użycia</summary>
+      <p class="lead" style="margin:8px 0">Widełki przy notatkach dobieram po słowach, więc bywają nietrafione. Włącz pozycję tylko wtedy, gdy notatka opisuje wadę.</p>
+      ${notatki.length?notatki.map(wiersz).join(''):'<div class="msg info">Nie ma jeszcze notatek. Pole notatki jest pod każdym pytaniem.</div>'}
+    </details>
 
     <details class="wycbox" style="margin-top:12px;border-top:1px solid #2a2a2a;padding-top:10px">
       <summary style="cursor:pointer;font-weight:600">Wyceń wady w cenach regionu (${wady.length+notatki.length})</summary>
@@ -6436,6 +6586,7 @@ function viewReportScreening(){
         ?'<br><span style="color:#666;font-size:12px">'+esc(notatkaCzysta(c.id).slice(0,220))+'</span>':''}</li>`).join('')}</ul>`:''},
       {t:'Dopasowanie działki',h:(uwagiSpojnosci().length||!S.scr||!S.scr.dopasowanie)?'':`<p style="font-size:13px">${esc(S.scr.dopasowanie)}</p>`},
       {t:'Uwagi z researchu',h:S.scr&&S.scr.komentarz?`<p style="font-size:13px">${esc(S.scr.komentarz)}</p>`:''}]},
+    {n:'Decyzja',s:[{t:'Do zrobienia: co sam, a co specjalista',h:planSprawdzen(w.cs,flagsAll(true))}]},
     {n:'Źródła',s:[{t:'Zakres i zastrzeżenie',h:`<p style="font-size:11.5px;color:#666">Screening sprawdza wyłącznie punkty, które potrafią zatrzymać zakup, na podstawie ogłoszenia
     i rejestrów publicznych. Nie obejmuje stanu technicznego budynku ani pełnej treści księgi wieczystej.
     Nie zastępuje opinii prawnej, wyceny rzeczoznawcy majątkowego ani ekspertyzy technicznej.</p>`}]}
@@ -6446,7 +6597,7 @@ function viewReport(){
   const f=flagsAll();
   const red=f.filter(x=>x.lv==='red'), yel=f.filter(x=>x.lv==='yellow'), grn=f.filter(x=>x.lv==='green');
   const cmin=f.reduce((s,x)=>s+(x.cmin||0),0), cmax=f.reduce((s,x)=>s+(x.cmax||0),0);
-  const cena=+S.meta.cena||0;
+  const cenaOgl=+S.meta.cena||0, cena=cenaTeraz(), etCena=cena&&cena<cenaOgl?'Cena po rozmowach':'Cena ofertowa';
   const p=S.parcel||{};
   const CS=allChecks().filter(c=>c.type!=='info');
   const done=CS.filter(rozstrzygniete).length;
@@ -6485,7 +6636,7 @@ function viewReport(){
   const wybrane = negRows().filter(r=>negState(r).on);
   const recznie = Object.keys(S.neg.items||{}).length>0;
   const sumaNeg = negSuma();
-  const bazaObnizki = recznie ? sumaNeg : (cmin || Math.round(cmax*0.4));
+  const bazaObnizki = recznie ? sumaNeg : (sumaNeg || cmin || Math.round(cmax*0.4));
   const CAP=0.15;
   const limit = cena? Math.round(cena*CAP) : 0;
   /* przy ręcznym wyborze nie narzucam limitu — świadomie zdecydowałeś */
@@ -6496,7 +6647,7 @@ function viewReport(){
   const oferta1 = parse(S.neg.oferta);
   const granica = parse(S.neg.granica);
 
-  const ranked = recznie
+  const ranked = (recznie||sumaNeg>0)
     ? wybrane.sort((a,b)=>(negState(b).kwota||0)-(negState(a).kwota||0))
         .map(r=>({arg:r.arg, kwota:negState(r).kwota||0}))
     : f.filter(x=>x.arg&&x.r==='koszt').sort(wagaSort)
@@ -6524,7 +6675,7 @@ function viewReport(){
      czyli zdania, które psują rozmowę zanim się zacznie. */
   const wycenione = obnizka>0 && cena && propon && propon<cena;
   const zdanieKoszt = obnizka>0
-    ? '\nSzacowany koszt usunięcia samych wad wskazanych powyżej to co najmniej '+fmt(obnizka)+' zł.\n'
+    ? '\nŁącznie te pozycje to co najmniej '+fmt(obnizka)+' zł.\n'
     : '';
   const zdanieCena = wycenione
     ? 'Dlatego proponuję cenę '+fmt(propon)+' zł zamiast '+fmt(cena)+' zł.'
@@ -6584,7 +6735,7 @@ Z poważaniem`;
     <p style="font-size:16px;margin:4px 0"><span class="${vcls}">${verdict}</span></p>
     ${spojnoscRaport()}
     ${rapKafle([
-      ['Cena ofertowa',cena?fmt(cena)+' zł':'—',cena&&S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m²':''],
+      [etCena,cena?fmt(cena)+' zł':'—',(cena&&S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m²':'')+(cena<cenaOgl?' &middot; w ogłoszeniu '+fmt(cenaOgl)+' zł':'')],
       rr?['Na tle transakcji',(rr.proc>0?'+':'')+rr.proc.toFixed(1).replace('.',',')+'%',
         (rr.proc>0?'powyżej':'poniżej')+' stawki '+fmt(rr.stawka)+' zł/m²'+(rcnN?' &middot; próba: '+rcnN+' transakcji':''),rr.proc>10?'ry':'']
         :['Na tle transakcji','—','brak stawki transakcyjnej z okolicy'],
@@ -6614,14 +6765,15 @@ Z poważaniem`;
       ${bezRoz.length?'Różnicę robi '+bezRoz.length+' '+(bezRoz.length===1?'punkt':'punktów')+' sprawdzonych bez rozstrzygnięcia — lista w sekcji „Sprawdzone, bez rozstrzygnięcia”.':''}</p>`;
 
   const wycena=`
-    ${cena&&!(obnizka>0)?`<p style="margin-top:12px">Cena ofertowa: <b>${fmt(cena)} zł</b>${S.meta.powDom?' &middot; '+fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}.
+    ${negPlan()}
+    ${cena&&!(obnizka>0)?`<p style="margin-top:12px">${etCena}: <b>${fmt(cena)} zł</b>${S.meta.powDom?' &middot; '+fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}.
       Żadna wada nie ma jeszcze potwierdzonej kwoty, więc nie odejmuję nic od ceny.
       ${pmax?'Gdyby potwierdziły się wszystkie podejrzenia, typowe koszty to '+widelki(pmin,pmax)+'. To widełki programu, nie wycena tego domu.':''}
       ${rr?'':'Najmocniejszy argument to ceny podobnych domów: wpisz stawkę transakcyjną za m² w sekcji Cena, a policzę różnicę.'}</p>`:''}
     ${cena&&obnizka>0?`
     <table>
       <tr><th>Pozycja</th><th>Kwota</th><th>Komentarz</th></tr>
-      <tr><td>Cena ofertowa</td><td><b>${fmt(cena)} zł</b></td><td>${S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}</td></tr>
+      <tr><td>${etCena}</td><td><b>${fmt(cena)} zł</b></td><td>${S.meta.powDom?fmt(cena/S.meta.powDom)+' zł/m² pow. domu':''}</td></tr>
       <tr><td>Potwierdzone wady</td><td><b>${widelki(cmin,cmax)||'0 zł'}</b></td><td>Typowe widełki programu. Przed rozmową zamień je na wycenę wykonawcy</td></tr>
       <tr><td>Do sprawdzenia</td><td>${widelki(pmin,pmax)||'—'}</td><td>Nie odejmuję tego od ceny, dopóki się nie potwierdzi</td></tr>
       <tr><td><b>Proponowana cena</b></td><td class="rg"><b>${fmt(propon)} zł</b></td>
@@ -6654,14 +6806,7 @@ Z poważaniem`;
     ${kosztW>kosztR?`<blockquote style="font-size:12.5px"><b>Zwróć uwagę:</b> wady wykryte poza zakresem płatnego raportu
       (${fmt(kosztW)} zł) przewyższają te z zakresu raportowego (${fmt(kosztR)} zł). To typowe przy zakupie domu.</blockquote>`:''}`;
 
-  const doZrobienia=zostaje.length?`
-      ${zostKryt.length?`<p style="font-size:12.5px"><b>Krytyczne przed decyzją (${zostKryt.length}).</b>
-        Każdy z tych punktów potrafi zatrzymać zakup, więc zamknij je, zanim podpiszesz cokolwiek.<br>
-        <span style="color:#555">${zostKryt.map(c=>esc(c.q)).join(' &middot; ')}</span></p>`:
-        `<p style="font-size:12.5px"><b>Krytyczne punkty masz sprawdzone.</b> Zostały same uzupełniające.</p>`}
-      ${zostReszta.length?`<p style="font-size:12.5px"><b>Warte sprawdzenia (${zostReszta.length}).</b>
-        Wpływają na komfort i na siłę w negocjacjach, ale same z siebie nie zatrzymają transakcji.<br>
-        <span style="color:#555">${zostReszta.map(c=>esc(c.q)).join(' &middot; ')}</span></p>`:''}`:'';
+  const doZrobienia=planSprawdzen(CS,f);
 
   const bezRozHtml=bezRoz.length?`
       <p style="font-size:12.5px;color:#555">Te punkty były sprawdzane, ale rejestr, mapa albo rozmowa nie dały jednoznacznej odpowiedzi.
@@ -6732,7 +6877,7 @@ Z poważaniem`;
       fInne.length?{t:'Pozostałe ustalenia',h:`<table><tr><th>Ustalenie</th><th>Koszt</th></tr>${wiersze(fInne)}</table>`}:null,
       nInne.length?{t:'Notatki spoza listy pytań',h:nInne.map(k=>`<p style="font-size:12.5px"><b>${esc(k)}</b><br>${esc(S.n[k])}</p>`).join('')}:null])},
     {n:'Decyzja',s:[
-      {t:'Do zrobienia',znak:zostKryt.length?'todo':'',h:doZrobienia},
+      {t:'Do zrobienia: co sam, a co specjalista',znak:zostKryt.length?'todo':'',h:doZrobienia},
       {t:'Sprawdzone, bez rozstrzygnięcia',h:bezRozHtml},
       {t:'Podział pracy: raport a twoje oględziny',h:podzial},
       {t:'Propozycja pisma negocjacyjnego',h:`<blockquote id="letterBox" style="white-space:pre-wrap">${esc(letter)}</blockquote>`},
